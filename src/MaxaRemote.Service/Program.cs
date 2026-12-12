@@ -5,6 +5,8 @@ using MaxaRemote.Service;
 // MaxaRemote service: lets paired computers see and use the screen of this computer (remote desktop),
 // also at the lock screen and when nobody is logged in. Off until switched on at this computer.
 // The installer registers it as the Windows service "MaxaRemote".
+// Nothing slow may run before host.Run(): Windows waits only 30 s for the service to answer
+// (the data folder is secured later, in ControlServer).
 //
 // For trying it out without installing (developer use): MaxaRemote.Service.exe --test-data C:\Temp\MRTest
 // Allowed only when started by hand, not as a Windows service.
@@ -14,10 +16,6 @@ if (testIndex >= 0 && testIndex + 1 < args.Length && !Microsoft.Extensions.Hosti
     AppPaths.DataDirectory = Path.GetFullPath(args[testIndex + 1]);
     AppPaths.PipeName += ".Test";
     AppPaths.TestMode = true;
-}
-else if (OperatingSystem.IsWindows())
-{
-    try { DataFolder.Secure(); } catch (Exception) { /* not running as SYSTEM or administrator: the folder stays as it is */ }
 }
 
 var builder = Host.CreateApplicationBuilder(args);

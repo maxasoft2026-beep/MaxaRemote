@@ -24,6 +24,14 @@ public sealed class ControlServer : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // After the start (as in MaxaBackup), never before: the service must answer Windows quickly.
+        if (AppPaths.TestMode) Directory.CreateDirectory(AppPaths.DataDirectory);
+        else
+        {
+            try { DataFolder.Secure(); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Data folder could not be secured"); }
+        }
+        await Task.Yield();
         while (!stoppingToken.IsCancellationRequested)
         {
             NamedPipeServerStream? pipe = null;
