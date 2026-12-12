@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MaxaRemote.App/MaxaRemote.App.csproj" />
+    <Project Path="src/MaxaRemote.Core/MaxaRemote.Core.csproj" />
+    <Project Path="src/MaxaRemote.Screen/MaxaRemote.Screen.csproj" />
+    <Project Path="src/MaxaRemote.Service/MaxaRemote.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MaxaRemote.Core.Tests/MaxaRemote.Core.Tests.csproj" />
+  </Folder>
+</Solution>

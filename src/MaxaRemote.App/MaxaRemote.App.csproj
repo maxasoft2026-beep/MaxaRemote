@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>MaxaRemote.App</RootNamespace>
+    <AssemblyName>MaxaRemote</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\installer\maxaremote.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="..\..\installer\maxaremote.ico" Link="maxaremote.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\MaxaRemote.Core\MaxaRemote.Core.csproj" />
+  </ItemGroup>
+</Project>
