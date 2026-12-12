@@ -56,6 +56,8 @@ en.ServiceFailed=The MaxaRemote service could not be registered or started (code
 bg.ServiceFailed=Услугата MaxaRemote не можа да се регистрира или пусне (код %1). Други компютри няма да могат да се свързват с този, докато това не се оправи (връзките оттук към другите работят).
 en.StartApp=Open MaxaRemote
 bg.StartApp=Отвори MaxaRemote
+en.RemoveData=Remove the settings of MaxaRemote as well?%n%nThis deletes the certificate of this computer, the paired computers, the access setting and your list of computers. Choose „No“ to keep them for a later reinstall (then nothing has to be paired again).
+bg.RemoveData=Да махна ли и настройките на MaxaRemote?%n%nТова изтрива сертификата на този компютър, сдвоените компютри, настройката за достъп и вашия списък с компютри. Изберете „Не“, за да ги запазите за следващо инсталиране (тогава нищо не трябва да се сдвоява отново).
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -171,7 +173,7 @@ begin
   Code := Sc('create ' + ServiceName + ' ' + BinPath + ' start= auto DisplayName= "MaxaRemote"');
   if Code = 1073 then // already exists (upgrade or test install): point it here
     Code := Sc('config ' + ServiceName + ' ' + BinPath + ' start= auto DisplayName= "MaxaRemote"');
-  Sc('description ' + ServiceName + ' "Maxa Soft remote desktop: lets paired computers see and use this screen (off until switched on)."');
+  Sc('description ' + ServiceName + ' "MaxaSoft remote desktop: lets paired computers see and use this screen (off until switched on)."');
   Sc('failure ' + ServiceName + ' reset= 86400 actions= restart/60000/restart/60000/restart/300000');
   if Code = 0 then Code := Sc('start ' + ServiceName);
   if (Code <> 0) and (Code <> 1056) then // 1056 = already running
@@ -185,4 +187,18 @@ begin
     WriteFirstSettings;
     RegisterService;
   end;
+end;
+
+// After the program is removed: ask whether its settings go too (decision of 12.12.2026).
+// "No" is the default, and a silent uninstall (/SILENT, /VERYSILENT) always keeps them.
+// {localappdata} is the user who runs the uninstaller (the window's certificate and list).
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if (CurUninstallStep = usPostUninstall) and not UninstallSilent then
+    if MsgBox(CustomMessage('RemoveData'), mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+    begin
+      DelTree(ExpandConstant('{commonappdata}\MaxaRemote'), True, True, True);
+      DelTree(ExpandConstant('{localappdata}\MaxaRemote'), True, True, True);
+      Log('Settings removed at the user''s request');
+    end;
 end;
