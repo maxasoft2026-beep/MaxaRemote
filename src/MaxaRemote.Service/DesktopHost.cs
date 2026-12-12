@@ -30,17 +30,23 @@ public sealed class DesktopHost
             return;
         }
         Process? helper = null;
+        // Ctrl+Alt+Del: Windows accepts a software one only from a service (SoftwareSASGeneration = 1,
+        // the usual setting), not from the helper. The helper asks over this pipe and the service sends it.
+        var sasName = "MaxaRemote.Sas." + Guid.NewGuid().ToString("N");
+        using var sasStop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var sasLoop = Task.CompletedTask;
         try
         {
             var pipeName = "MaxaRemote.Screen." + Guid.NewGuid().ToString("N");
             await using var pipe = CreatePipe(pipeName);
+            sasLoop = SasLoopAsync(sasName, sasStop.Token);
             var exe = Path.Combine(AppContext.BaseDirectory, "MaxaRemote.Screen.exe");
             if (!File.Exists(exe))
             {
                 await RefuseAsync(connection, "The screen helper (MaxaRemote.Screen.exe) is missing on this computer. Reinstall MaxaRemote.", ct);
                 return;
             }
-            var arguments = $"--pipe {pipeName} --client \"{Clean(clientName)}\" --lang {Language()}";
+            var arguments = $"--pipe {pipeName} --sas {sasName} --client \"{Clean(clientName)}\" --lang {Language()}";
             try
             {
                 helper = AppPaths.TestMode || !IsSystem()
@@ -75,11 +81,51 @@ public sealed class DesktopHost
         }
         finally
         {
+            sasStop.Cancel();
+            try { await sasLoop; } catch { /* ended with the session */ }
             try { if (helper is { HasExited: false }) helper.Kill(); } catch { /* already gone */ }
             helper?.Dispose();
             _one.Release();
         }
     }
+
+    /// <summary>
+    /// Serves the helper's Ctrl+Alt+Del requests (one byte each) for the length of the session.
+    /// At most one a second: a stuck key on the other side cannot flood the logon screen.
+    /// </summary>
+    private async Task SasLoopAsync(string name, CancellationToken ct)
+    {
+        var last = DateTime.MinValue;
+        var one = new byte[1];
+        while (!ct.IsCancellationRequested)
+        {
+            await using var sas = CreatePipe(name);
+            try { await sas.WaitForConnectionAsync(ct); }
+            catch (OperationCanceledException) { return; }
+            try
+            {
+                while (await sas.ReadAsync(one, ct) == 1)
+                {
+                    if (one[0] != 1 || DateTime.UtcNow - last < TimeSpan.FromSeconds(1)) continue;
+                    last = DateTime.UtcNow;
+                    try
+                    {
+                        SendSAS(false);
+                        _logger.LogInformation("Remote desktop: Ctrl+Alt+Del sent");
+                    }
+                    catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+                    {
+                        _logger.LogWarning(ex, "Remote desktop: Ctrl+Alt+Del is not available on this computer");
+                    }
+                }
+            }
+            catch (OperationCanceledException) { return; }
+            catch (IOException) { /* the helper closed its end: wait for it again */ }
+        }
+    }
+
+    /// <summary>Ctrl+Alt+Del from a service running as SYSTEM (sas.dll, Windows 7 and newer).</summary>
+    [DllImport("sas.dll")] private static extern void SendSAS(bool asUser);
 
     private static string Clean(string name) => new(name.Where(c => c != '"' && !char.IsControl(c)).Take(64).ToArray());
 

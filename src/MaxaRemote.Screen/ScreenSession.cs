@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.IO.Pipes;
 using MaxaRemote.Core.Remote;
 
 namespace MaxaRemote.Screen;
@@ -112,7 +113,41 @@ internal sealed class ScreenSession
     // Screen position of the last picture, for the mouse.
     private volatile int _left, _top, _width = 1, _height = 1;
 
-    public ScreenSession(Stream pipe) => _pipe = pipe;
+    // Ctrl+Alt+Del goes through the service (Windows takes it only from a service); null: an old service.
+    private readonly string? _sasPipeName;
+    private NamedPipeClientStream? _sasPipe;
+
+    public ScreenSession(Stream pipe, string? sasPipeName = null)
+    {
+        _pipe = pipe;
+        _sasPipeName = sasPipeName;
+    }
+
+    /// <summary>Asks the service for Ctrl+Alt+Del; without the service's pipe, tries it here (works only where allowed).</summary>
+    private void SendCtrlAltDel()
+    {
+        if (_sasPipeName is not null)
+        {
+            try
+            {
+                if (_sasPipe is not { IsConnected: true })
+                {
+                    _sasPipe?.Dispose();
+                    _sasPipe = new NamedPipeClientStream(".", _sasPipeName, PipeDirection.Out);
+                    _sasPipe.Connect(2000);
+                }
+                _sasPipe.Write(new byte[] { 1 });
+                _sasPipe.Flush();
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException or UnauthorizedAccessException)
+            {
+                _sasPipe?.Dispose();
+                _sasPipe = null;
+            }
+        }
+        try { Native.SendSAS(false); } catch { /* not allowed by policy or no sas.dll */ }
+    }
 
     public long Quality { get; set; } = 70;
 
@@ -273,9 +308,7 @@ internal sealed class ScreenSession
                         Native.SendInput((uint)inputs.Length, inputs, size);
                         break;
                     case KeyEvent k: Native.SendInput(1, new[] { KeyInput(k) }, size); break;
-                    case "sas":
-                        try { Native.SendSAS(false); } catch { /* not allowed by policy or no sas.dll */ }
-                        break;
+                    case "sas": SendCtrlAltDel(); break;
                 }
             }
         }

@@ -65,6 +65,7 @@ Filename: "{app}\MaxaRemote.exe"; Description: "{cm:StartApp}"; Flags: postinsta
 [UninstallRun]
 Filename: "{sys}\sc.exe"; Parameters: "stop MaxaRemote"; Flags: runhidden waituntilterminated; RunOnceId: "StopService"
 Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM MaxaRemote.Screen.exe"; Flags: runhidden waituntilterminated; RunOnceId: "StopScreenHelper"
+Filename: "{sys}\taskkill.exe"; Parameters: "/F /IM MaxaRemote.exe"; Flags: runhidden waituntilterminated; RunOnceId: "StopWindow"
 Filename: "{sys}\timeout.exe"; Parameters: "/t 3 /nobreak"; Flags: runhidden waituntilterminated; RunOnceId: "WaitService"
 Filename: "{sys}\sc.exe"; Parameters: "delete MaxaRemote"; Flags: runhidden waituntilterminated; RunOnceId: "DeleteService"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""MaxaRemote"""; Flags: runhidden waituntilterminated; RunOnceId: "DeleteFirewallRule"
@@ -120,6 +121,11 @@ begin
     Sleep(3000);
   end;
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM MaxaRemote.Screen.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // A MaxaRemote window open in another session (e.g. on the screen while setup runs over SSH or from
+  // another user) keeps MaxaRemote.Core.dll locked, and Restart Manager cannot close it across sessions:
+  // the upgrade would roll back. The window keeps nothing unsaved, so it is closed here.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM MaxaRemote.exe', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Sleep(500);
 end;
 
 // Whatever happened (failure, rollback, cancel): a service this setup stopped is started again.

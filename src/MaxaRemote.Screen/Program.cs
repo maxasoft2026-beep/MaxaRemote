@@ -3,7 +3,7 @@ using System.IO.Pipes;
 namespace MaxaRemote.Screen;
 
 /// <summary>
-/// MaxaRemote.Screen.exe --pipe NAME --client NAME [--lang bg]
+/// MaxaRemote.Screen.exe --pipe NAME [--sas NAME] --client NAME [--lang bg]
 /// Started by the MaxaRemote service in the session on the screen when a paired computer opens a
 /// remote desktop. Talks only to the service over the named pipe and ends with the session.
 /// While it runs, a bar at the top of the screen shows who is connected, with a "Disconnect" button.
@@ -27,7 +27,7 @@ internal static class Program
         try { pipe.Connect(15000); }
         catch (Exception) { return 3; }
 
-        var session = new ScreenSession(pipe);
+        var session = new ScreenSession(pipe, Arg(args, "--sas"));
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         var bar = new SessionBar(client, bg);
