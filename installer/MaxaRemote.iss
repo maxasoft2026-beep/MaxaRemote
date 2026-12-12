@@ -16,9 +16,17 @@ AppId={{78925882-4DF8-45C7-85D0-5364617A867E}
 AppName=MaxaRemote
 AppVersion={#AppVersion}
 AppVerName=MaxaRemote {#AppVersion}
-AppPublisher=Maxa Soft
-AppPublisherURL=https://maxasoft.app
+AppPublisher=MaxaSoft
+AppPublisherURL=https://maxasoft.app/windows/maxaremote/
+AppSupportURL=https://maxasoft.app/windows/maxaremote/
+AppCopyright=© 2026 MaxaSoft
 VersionInfoVersion={#AppVersion}
+VersionInfoCompany=MaxaSoft
+#ifdef Sign
+; build.ps1 -Sign: the installer and the uninstaller are signed with Certum Open Source (tools\sign.ps1).
+SignTool=mrsign
+SignedUninstaller=yes
+#endif
 DefaultDirName={autopf}\MaxaRemote
 DefaultGroupName=MaxaRemote
 DisableProgramGroupPage=yes

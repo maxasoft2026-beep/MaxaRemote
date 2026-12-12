@@ -37,9 +37,9 @@ public sealed class MainWindow : Window
     public MainWindow()
     {
         Title = "MaxaRemote";
-        Width = 760;
+        Width = 860;
         Height = 520;
-        MinWidth = 600;
+        MinWidth = 760;
         MinHeight = 400;
         FontSize = 13;
         Background = Brushes.White;
@@ -88,8 +88,19 @@ public sealed class MainWindow : Window
             Ui.Button(Loc.T("AddComputer"), (_, _) => Add()),
             Ui.Button(Loc.T("CheckConnection"), async (_, _) => await CheckAsync()),
             Ui.Button(Loc.T("RemoveComputer"), (_, _) => Remove()));
+        // Right of the buttons: Help, and "Support" (free program: opens the donation block of the site, PayPal).
+        var help = Ui.Button(Loc.T("Help"), (_, _) => new HelpWindow(this).ShowDialog());
+        var donate = Ui.Button("❤ " + Loc.T("Donate"), (_, _) => Links.Open(Links.Donate));
+        donate.Margin = new Thickness(0);
+        donate.Foreground = new SolidColorBrush(Color.FromRgb(0xB0, 0x1E, 0x3C));
+        donate.ToolTip = Loc.T("DonateText");
+        var extra = Ui.Row(help, donate);
+        DockPanel.SetDock(extra, Dock.Right);
+        var buttonLine = new DockPanel();
+        buttonLine.Children.Add(extra);
+        buttonLine.Children.Add(buttons);
         var bottom = new StackPanel();
-        bottom.Children.Add(buttons);
+        bottom.Children.Add(buttonLine);
         bottom.Children.Add(_message);
         DockPanel.SetDock(bottom, Dock.Bottom);
         middle.Children.Add(bottom);

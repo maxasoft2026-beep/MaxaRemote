@@ -1,0 +1,100 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+
+namespace MaxaRemote.App;
+
+/// <summary>Addresses the window opens in the browser (the site has a page in each language).</summary>
+internal static class Links
+{
+    public static string Site => Loc.I.Language == "bg" ? "https://maxasoft.app/windows/maxaremote/" : "https://maxasoft.app/en/windows/maxaremote/";
+
+    /// <summary>The donation block of the program's page (PayPal).</summary>
+    public static string Donate => Site + "#donate";
+
+    public const string Source = "https://github.com/maxasoft2026-beep/MaxaRemote";
+
+    public static void Open(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch { /* no browser */ }
+    }
+
+    /// <summary>"0.2.0" from the assembly version.</summary>
+    public static string Version
+    {
+        get
+        {
+            var v = Assembly.GetExecutingAssembly().GetName().Version;
+            return v is null ? "" : $"{v.Major}.{v.Minor}.{v.Build}";
+        }
+    }
+}
+
+/// <summary>"Help": how to use MaxaRemote, step by step, and "About" with the license and the links.</summary>
+public sealed class HelpWindow : Window
+{
+    private static readonly string[] Sections =
+        { "HelpWhat", "HelpInstall", "HelpAccess", "HelpPair", "HelpConnect", "HelpLogon", "HelpSecurity", "HelpTrouble" };
+
+    public HelpWindow(Window owner)
+    {
+        Title = "MaxaRemote – " + Loc.T("Help");
+        Owner = owner;
+        Icon = owner.Icon;
+        Width = 680;
+        Height = 640;
+        MinWidth = 480;
+        MinHeight = 360;
+        FontSize = 13;
+        Background = Brushes.White;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+
+        var body = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
+        body.Children.Add(new TextBlock
+        {
+            Text = Loc.T("Help"), FontSize = 20, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8),
+            Foreground = (Brush)Application.Current.FindResource("Accent"),
+        });
+        for (var i = 0; i < Sections.Length; i++)
+        {
+            body.Children.Add(Ui.Header($"{i + 1}. {Loc.T(Sections[i] + "_T")}", 10));
+            foreach (var paragraph in Loc.T(Sections[i] + "_B").Split('\n'))
+                body.Children.Add(Ui.Text(paragraph, 2));
+        }
+
+        // About
+        body.Children.Add(Ui.Header(Loc.T("About"), 18));
+        body.Children.Add(Ui.Text(Ui.F("AboutText", Links.Version)));
+        var links = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
+        links.Inlines.Add(Link(Loc.T("Website"), Links.Site));
+        links.Inlines.Add(new Run("   ·   "));
+        links.Inlines.Add(Link(Loc.T("SourceCode"), Links.Source));
+        links.Inlines.Add(new Run("   ·   "));
+        links.Inlines.Add(Link("❤ " + Loc.T("Donate"), Links.Donate));
+        body.Children.Add(links);
+        body.Children.Add(Ui.Text(Loc.T("DonateText"), 4, color: Brushes.DimGray));
+
+        var close = Ui.Button(Loc.T("Close"), (_, _) => Close());
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        close.Margin = new Thickness(0, 8, 20, 12);
+        close.IsCancel = true;
+
+        var root = new DockPanel();
+        DockPanel.SetDock(close, Dock.Bottom);
+        root.Children.Add(close);
+        root.Children.Add(new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
+        Content = root;
+    }
+
+    private static Hyperlink Link(string text, string url)
+    {
+        var link = new Hyperlink(new Run(text)) { NavigateUri = new Uri(url), ToolTip = url };
+        link.RequestNavigate += (_, e) => { Links.Open(e.Uri.AbsoluteUri); e.Handled = true; };
+        return link;
+    }
+}
