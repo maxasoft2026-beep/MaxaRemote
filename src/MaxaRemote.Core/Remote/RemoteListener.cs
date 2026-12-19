@@ -262,7 +262,11 @@ public sealed class RemoteListener
     private static string Clean(string? name) =>
         string.IsNullOrWhiteSpace(name) ? "?" : new string(name.Trim().Where(c => !char.IsControl(c)).Take(64).ToArray());
 
-    /// <summary>The MAC addresses of the wired and wireless network cards that are up (for Wake-on-LAN).</summary>
+    private static bool IsVirtual(string description) =>
+        new[] { "Virtual", "Hyper-V", "VMware", "VirtualBox", "TAP-", "Wintun", "WireGuard", "Bluetooth", "Loopback", "Npcap" }
+            .Any(w => description.Contains(w, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The real network cards (cable and Wi-Fi) of this computer, for Wake-on-LAN from the others.</summary>
     public static List<string> MacAddresses()
     {
         try
@@ -271,8 +275,13 @@ public sealed class RemoteListener
                 .Where(n => n.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Ethernet
                             or System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211
                             or System.Net.NetworkInformation.NetworkInterfaceType.GigabitEthernet)
+                .Where(n => !IsVirtual(n.Description))
+                // Cards with an address first: they are the ones the computer really uses.
+                .OrderByDescending(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up)
                 .Select(n => n.GetPhysicalAddress().ToString())
-                .Where(m => m.Length == 12 && m != "000000000000")
+                // 00155D = Hyper-V, 005056/000C29 = VMware, 080027 = VirtualBox; the second digit 2/6/A/E = a made-up address.
+                .Where(m => m.Length == 12 && m != "000000000000" && !m.StartsWith("00155D") && !m.StartsWith("005056")
+                            && !m.StartsWith("000C29") && !m.StartsWith("080027") && "26AE".IndexOf(m[1]) < 0)
                 .Distinct()
                 .Take(8)
                 .ToList();

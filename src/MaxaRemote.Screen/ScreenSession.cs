@@ -242,6 +242,7 @@ internal sealed class ScreenSession
             string sentMonitors = "";
             long monitorsCheckedAt = -10_000;
             List<Rectangle> monitors = new();
+            MonitorList? pendingMonitors = null; // sent after the Hello: the window expects the Hello first
             while (!_stop.IsCancellationRequested)
             {
                 var started = clock.ElapsedMilliseconds;
@@ -265,7 +266,7 @@ internal sealed class ScreenSession
                     if (json != sentMonitors)
                     {
                         sentMonitors = json;
-                        Send(DesktopFrame.Monitors, DesktopProtocol.Json(list));
+                        pendingMonitors = list;
                     }
                 }
                 var monitor = _monitor;
@@ -274,6 +275,11 @@ internal sealed class ScreenSession
                 {
                     previous = Array.Empty<byte>();
                     Send(DesktopFrame.Hello, DesktopProtocol.Hello(capturer.Width, capturer.Height));
+                }
+                if (pendingMonitors is not null)
+                {
+                    Send(DesktopFrame.Monitors, DesktopProtocol.Json(pendingMonitors));
+                    pendingMonitors = null;
                 }
                 _left = capturer.Left; _top = capturer.Top; _width = capturer.Width; _height = capturer.Height;
 

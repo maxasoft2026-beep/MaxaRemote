@@ -31,6 +31,9 @@ internal static class UserFolders
             }
         }
         catch (Exception ex) when (ex is Win32Exception or DllNotFoundException or EntryPointNotFoundException) { }
+        // Not SYSTEM (test mode, started by hand): the Desktop of whoever runs it.
+        if (!System.Security.Principal.WindowsIdentity.GetCurrent().IsSystem)
+            return Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         return Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory);
     }
 

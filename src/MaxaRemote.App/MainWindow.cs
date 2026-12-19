@@ -52,9 +52,8 @@ public sealed class MainWindow : Window
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
         var language = new ComboBox { Width = 120, Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        language.Items.Add(new ComboBoxItem { Content = "English", Tag = "en" });
-        language.Items.Add(new ComboBoxItem { Content = "Български", Tag = "bg" });
-        language.SelectedIndex = Loc.I.Language == "bg" ? 1 : 0;
+        foreach (var (code, name) in Loc.Names) language.Items.Add(new ComboBoxItem { Content = name, Tag = code });
+        language.SelectedIndex = Math.Max(0, Array.FindIndex(Loc.Names, n => n.Code == Loc.I.Language));
         language.SelectionChanged += (_, _) => ChangeLanguage((language.SelectedItem as ComboBoxItem)?.Tag as string);
         right.Children.Add(new TextBlock { Text = Loc.T("Language"), VerticalAlignment = VerticalAlignment.Center });
         right.Children.Add(language);

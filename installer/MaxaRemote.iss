@@ -46,19 +46,39 @@ UninstallDisplayIcon={app}\MaxaRemote.exe
 UninstallDisplayName=MaxaRemote
 
 [Languages]
-; English first (default), Bulgarian as a choice. The language chosen here becomes the program's language.
+; English first (default), then Bulgarian, German, French, Spanish, Italian. The language chosen here becomes the program's language.
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "bg"; MessagesFile: "compiler:Languages\Bulgarian.isl"
+Name: "de"; MessagesFile: "compiler:Languages\German.isl"
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
+Name: "it"; MessagesFile: "compiler:Languages\Italian.isl"
 
 [CustomMessages]
 en.NeedDotNet=MaxaRemote needs the Microsoft .NET 10 Desktop Runtime (x64), which is not installed on this computer.%n%nOpen the Microsoft download page now? Install „.NET Desktop Runtime 10“ (x64) and then run this setup again.
 bg.NeedDotNet=MaxaRemote има нужда от Microsoft .NET 10 Desktop Runtime (x64), който не е инсталиран на този компютър.%n%nДа отворя ли страницата на Microsoft за изтегляне? Инсталирайте „.NET Desktop Runtime 10“ (x64) и пуснете тази инсталация отново.
+de.NeedDotNet=MaxaRemote benötigt die Microsoft .NET 10 Desktop Runtime (x64), die auf diesem Computer nicht installiert ist.%n%nJetzt die Download-Seite von Microsoft öffnen? Installieren Sie „.NET Desktop Runtime 10“ (x64) und starten Sie dieses Setup danach erneut.
+fr.NeedDotNet=MaxaRemote a besoin du Microsoft .NET 10 Desktop Runtime (x64), qui n’est pas installé sur cet ordinateur.%n%nOuvrir maintenant la page de téléchargement de Microsoft ? Installez « .NET Desktop Runtime 10 » (x64), puis relancez cette installation.
+es.NeedDotNet=MaxaRemote necesita Microsoft .NET 10 Desktop Runtime (x64), que no está instalado en este equipo.%n%n¿Abrir ahora la página de descarga de Microsoft? Instale «.NET Desktop Runtime 10» (x64) y vuelva a ejecutar esta instalación.
+it.NeedDotNet=MaxaRemote richiede Microsoft .NET 10 Desktop Runtime (x64), che non è installato su questo computer.%n%nAprire ora la pagina di download di Microsoft? Installa «.NET Desktop Runtime 10» (x64) e poi esegui di nuovo questa installazione.
 en.ServiceFailed=The MaxaRemote service could not be registered or started (code %1). Other computers cannot connect to this one until it does (connecting from here to others still works).
 bg.ServiceFailed=Услугата MaxaRemote не можа да се регистрира или пусне (код %1). Други компютри няма да могат да се свързват с този, докато това не се оправи (връзките оттук към другите работят).
+de.ServiceFailed=Der Dienst MaxaRemote konnte nicht registriert oder gestartet werden (Code %1). Andere Computer können sich erst dann mit diesem verbinden (Verbindungen von hier zu anderen funktionieren).
+fr.ServiceFailed=Le service MaxaRemote n’a pas pu être enregistré ou démarré (code %1). Les autres ordinateurs ne pourront pas se connecter à celui-ci tant que ce n’est pas réglé (les connexions d’ici vers les autres fonctionnent).
+es.ServiceFailed=No se ha podido registrar o iniciar el servicio MaxaRemote (código %1). Otros equipos no podrán conectarse a este hasta que se resuelva (las conexiones desde aquí a otros funcionan).
+it.ServiceFailed=Non è stato possibile registrare o avviare il servizio MaxaRemote (codice %1). Gli altri computer non potranno connettersi a questo finché non si risolve (le connessioni da qui verso gli altri funzionano).
 en.StartApp=Open MaxaRemote
 bg.StartApp=Отвори MaxaRemote
+de.StartApp=MaxaRemote öffnen
+fr.StartApp=Ouvrir MaxaRemote
+es.StartApp=Abrir MaxaRemote
+it.StartApp=Apri MaxaRemote
 en.RemoveData=Remove the settings of MaxaRemote as well?%n%nThis deletes the certificate of this computer, the paired computers, the access setting and your list of computers. Choose „No“ to keep them for a later reinstall (then nothing has to be paired again).
 bg.RemoveData=Да махна ли и настройките на MaxaRemote?%n%nТова изтрива сертификата на този компютър, сдвоените компютри, настройката за достъп и вашия списък с компютри. Изберете „Не“, за да ги запазите за следващо инсталиране (тогава нищо не трябва да се сдвоява отново).
+de.RemoveData=Auch die Einstellungen von MaxaRemote entfernen?%n%nDadurch werden das Zertifikat dieses Computers, die gekoppelten Computer, die Zugriffseinstellung und Ihre Computerliste gelöscht. Wählen Sie „Nein“, um sie für eine spätere Neuinstallation zu behalten (dann muss nichts neu gekoppelt werden).
+fr.RemoveData=Supprimer aussi les réglages de MaxaRemote ?%n%nCela efface le certificat de cet ordinateur, les ordinateurs associés, le réglage d’accès et votre liste d’ordinateurs. Choisissez « Non » pour les conserver en vue d’une réinstallation (rien ne sera alors à réassocier).
+es.RemoveData=¿Quitar también la configuración de MaxaRemote?%n%nEsto borra el certificado de este equipo, los equipos emparejados, la configuración de acceso y su lista de equipos. Elija «No» para conservarlos para una reinstalación posterior (así no habrá que volver a emparejar nada).
+it.RemoveData=Rimuovere anche le impostazioni di MaxaRemote?%n%nQuesto elimina il certificato di questo computer, i computer associati, l’impostazione di accesso e il tuo elenco di computer. Scegli «No» per conservarli per una reinstallazione futura (così non bisognerà associare di nuovo nulla).
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"

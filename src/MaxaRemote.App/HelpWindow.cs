@@ -10,6 +10,7 @@ namespace MaxaRemote.App;
 /// <summary>Addresses the window opens in the browser (the site has a page in each language).</summary>
 internal static class Links
 {
+    /// <summary>The site has Bulgarian and English pages; the other languages open the English one.</summary>
     public static string Site => Loc.I.Language == "bg" ? "https://maxasoft.app/windows/maxaremote/" : "https://maxasoft.app/en/windows/maxaremote/";
 
     /// <summary>The donation block of the program's page (PayPal).</summary>
@@ -23,7 +24,7 @@ internal static class Links
         catch { /* no browser */ }
     }
 
-    /// <summary>"0.2.0" from the assembly version.</summary>
+    /// <summary>"0.3.0" from the assembly version.</summary>
     public static string Version
     {
         get
@@ -38,7 +39,7 @@ internal static class Links
 public sealed class HelpWindow : Window
 {
     private static readonly string[] Sections =
-        { "HelpWhat", "HelpInstall", "HelpAccess", "HelpPair", "HelpConnect", "HelpLogon", "HelpSecurity", "HelpTrouble" };
+        { "HelpWhat", "HelpInstall", "HelpAccess", "HelpPair", "HelpConnect", "HelpScreen", "HelpFiles", "HelpLogon", "HelpWake", "HelpUpdates", "HelpSecurity", "HelpTrouble" };
 
     public HelpWindow(Window owner)
     {
