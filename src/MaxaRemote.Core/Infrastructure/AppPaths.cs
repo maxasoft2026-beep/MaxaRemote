@@ -6,7 +6,7 @@ public static class AppPaths
     /// <summary>Overridable for tests.</summary>
     public static string DataDirectory { get; set; } = DefaultDataDirectory();
 
-    /// <summary>The language of the program ({"Language": "en" | "bg"}); the installer writes it first.</summary>
+    /// <summary>The language of the program ({"Language": "en"}, see <see cref="Languages"/>); the installer writes it first.</summary>
     public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
 
     /// <summary>Access to this computer: on/off, port, paired computers (written only by the service).</summary>
@@ -34,10 +34,18 @@ public static class AppPaths
     }
 }
 
+/// <summary>The languages of MaxaRemote (Ogi, 19.12.2026): English first (default), then the others.</summary>
+public static class Languages
+{
+    public static readonly string[] All = { "en", "bg", "de", "fr", "es", "it" };
+
+    public static string Normalize(string? code) => code is not null && All.Contains(code) ? code : "en";
+}
+
 /// <summary>The few settings of the program on this computer.</summary>
 public sealed class AppSettings
 {
-    /// <summary>"en" (default) or "bg".</summary>
+    /// <summary>"en" (default), "bg", "de", "fr", "es" or "it".</summary>
     public string Language { get; set; } = "en";
 
     public static AppSettings Load()

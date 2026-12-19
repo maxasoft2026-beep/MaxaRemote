@@ -10,15 +10,56 @@ public enum DesktopFrame : byte
     Hello = 1,   // size of the screen; sent again when it changes
     Tiles = 2,   // changed parts of the screen as JPEG pictures
     Error = 3,   // why the session cannot go on (text)
+    Monitors = 4, // the monitors of the other computer and which one is shown (JSON), from 0.3.0
 
     // window → managed computer
     Ack = 10,    // the window has drawn a picture: the next one may come
     Mouse = 11,
     Key = 12,
     CtrlAltDel = 13,
+    SelectMonitor = 14, // which monitor to show: its number, or -1 for all (from 0.3.0)
+    FilePick = 15,      // "Get files": the other computer shows a window to choose files (from 0.3.0)
 
     // both ways
     Clipboard = 20, // text copied on one computer, to paste on the other (UTF-8)
+    FileStart = 21, // a file comes: number, name and size (JSON), from 0.3.0
+    FileData = 22,  // a piece of it: 4 bytes number, then the bytes
+    FileEnd = 23,   // all of it was sent: 4 bytes number
+    FileResult = 24, // the side that received it: saved where, or why not (JSON)
+}
+
+/// <summary>A monitor of the other computer, in its pixels (positions as Windows has them, all monitors together).</summary>
+public sealed class MonitorInfo
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Width { get; set; }
+    public int Height { get; set; }
+    public bool Primary { get; set; }
+}
+
+/// <summary>The monitors of the other computer and which one is shown (-1: all together).</summary>
+public sealed class MonitorList
+{
+    public List<MonitorInfo> Monitors { get; set; } = new();
+    public int Selected { get; set; } = -1;
+}
+
+public sealed class FileStartInfo
+{
+    public uint Id { get; set; }
+    public string Name { get; set; } = "";
+    public long Size { get; set; }
+}
+
+public sealed class FileResultInfo
+{
+    public uint Id { get; set; }
+    public bool Ok { get; set; }
+    public string Name { get; set; } = "";
+
+    /// <summary>Where it was saved on the side that received it, or why it was not.</summary>
+    public string Text { get; set; } = "";
 }
 
 public enum MouseAction : byte { Move = 0, Down = 1, Up = 2, Wheel = 3, HWheel = 4 }
@@ -233,6 +274,163 @@ public static class DesktopProtocol
         string.IsNullOrEmpty(text) || text.Length > MaxClipboardChars ? null : Encoding.UTF8.GetBytes(text);
 
     public static string ReadClipboard(byte[] p) => Encoding.UTF8.GetString(p);
+
+    // ---------- from 0.3.0: monitors and files ----------
+
+    public static byte[] Json<T>(T value) => System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(value, Infrastructure.JsonStore.CompactOptions);
+
+    public static T ReadJson<T>(byte[] p) where T : new() =>
+        System.Text.Json.JsonSerializer.Deserialize<T>(p, Infrastructure.JsonStore.Options) ?? new T();
+
+    public static byte[] Int(int value)
+    {
+        var b = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(b, value);
+        return b;
+    }
+
+    public static int ReadInt(byte[] p) => p.Length >= 4 ? BinaryPrimitives.ReadInt32LittleEndian(p) : -1;
+
+    /// <summary>Pieces of a file: small enough that pictures and the mouse still get through in between.</summary>
+    public const int FileChunkBytes = 128 * 1024;
+
+    public static byte[] FileData(uint id, ReadOnlySpan<byte> data)
+    {
+        var b = new byte[4 + data.Length];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, id);
+        data.CopyTo(b.AsSpan(4));
+        return b;
+    }
+
+    public static (uint Id, ReadOnlyMemory<byte> Data) ReadFileData(byte[] p) =>
+        (BinaryPrimitives.ReadUInt32LittleEndian(p), p.AsMemory(4));
+
+    public static byte[] FileId(uint id)
+    {
+        var b = new byte[4];
+        BinaryPrimitives.WriteUInt32LittleEndian(b, id);
+        return b;
+    }
+
+    public static uint ReadFileId(byte[] p) => BinaryPrimitives.ReadUInt32LittleEndian(p);
+}
+
+/// <summary>
+/// Files that come over a remote desktop session, written next to each other in one folder:
+/// a name that is already there gets " (2)", " (3)" …; a half-received file is deleted.
+/// </summary>
+public sealed class FileReceiver : IDisposable
+{
+    private readonly Func<string> _folder;
+    private readonly Dictionary<uint, (FileStream Stream, string Part, string Final, long Size, long Done, string Name)> _open = new();
+
+    /// <param name="folder">Asked when the first file comes (e.g. the Desktop of the user who is signed in).</param>
+    public FileReceiver(Func<string> folder) => _folder = folder;
+
+    /// <summary>Only the name, never a path: "..\..\x" from the other side ends up as "x" in the folder.</summary>
+    public static string SafeName(string name)
+    {
+        // Everything up to the last slash goes (not Path.GetFileName: "a:b" would be read as the drive a:).
+        var n = name.Replace('/', '\\');
+        n = n[(n.LastIndexOf('\\') + 1)..];
+        foreach (var c in Path.GetInvalidFileNameChars()) n = n.Replace(c, '_');
+        n = n.Trim().TrimEnd('.');
+        return n.Length == 0 ? "file" : n.Length > 200 ? n[..200] : n;
+    }
+
+    public static string FreeName(string folder, string name)
+    {
+        var path = Path.Combine(folder, name);
+        var stem = Path.GetFileNameWithoutExtension(name);
+        var ext = Path.GetExtension(name);
+        for (var i = 2; File.Exists(path) || Directory.Exists(path); i++) path = Path.Combine(folder, $"{stem} ({i}){ext}");
+        return path;
+    }
+
+    /// <returns>Null when the file can be received; otherwise why not.</returns>
+    public string? Start(FileStartInfo info)
+    {
+        try
+        {
+            var folder = _folder();
+            Directory.CreateDirectory(folder);
+            var final = FreeName(folder, SafeName(info.Name));
+            var part = final + ".maxaremote-part";
+            _open[info.Id] = (new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None), part, final, info.Size, 0, Path.GetFileName(final));
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return ex.Message;
+        }
+    }
+
+    public void Data(uint id, ReadOnlySpan<byte> data)
+    {
+        if (!_open.TryGetValue(id, out var f)) return;
+        f.Stream.Write(data);
+        f.Done += data.Length;
+        _open[id] = f;
+    }
+
+    /// <summary>(done, size) of a file that is coming, for the progress.</summary>
+    public (long Done, long Size, string Name)? Progress(uint id) => _open.TryGetValue(id, out var f) ? (f.Done, f.Size, f.Name) : null;
+
+    public FileResultInfo End(uint id)
+    {
+        if (!_open.Remove(id, out var f)) return new FileResultInfo { Id = id, Text = "unknown file" };
+        try
+        {
+            f.Stream.Dispose();
+            if (f.Done != f.Size) { File.Delete(f.Part); return new FileResultInfo { Id = id, Name = f.Name, Text = "incomplete" }; }
+            File.Move(f.Part, f.Final);
+            return new FileResultInfo { Id = id, Ok = true, Name = f.Name, Text = f.Final };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new FileResultInfo { Id = id, Name = f.Name, Text = ex.Message };
+        }
+    }
+
+    /// <summary>The session ended: files that did not come whole are deleted.</summary>
+    public void Dispose()
+    {
+        foreach (var f in _open.Values)
+        {
+            try { f.Stream.Dispose(); File.Delete(f.Part); } catch { /* best effort */ }
+        }
+        _open.Clear();
+    }
+}
+
+/// <summary>Sends files over the session in pieces, one after another.</summary>
+public static class FileSender
+{
+    private static uint _next;
+
+    public static uint NewId() => Interlocked.Increment(ref _next);
+
+    /// <param name="send">Writes one frame (the caller keeps frames from mixing).</param>
+    /// <param name="progress">Bytes sent so far.</param>
+    public static async Task SendAsync(string path, Func<DesktopFrame, byte[], Task> send, Action<long>? progress, CancellationToken ct)
+    {
+        var id = NewId();
+        var info = new FileInfo(path);
+        await send(DesktopFrame.FileStart, DesktopProtocol.Json(new FileStartInfo { Id = id, Name = info.Name, Size = info.Length }));
+        var buffer = new byte[DesktopProtocol.FileChunkBytes];
+        long done = 0;
+        await using (var f = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 1 << 16, useAsync: true))
+        {
+            int n;
+            while ((n = await f.ReadAsync(buffer, ct)) > 0)
+            {
+                await send(DesktopFrame.FileData, DesktopProtocol.FileData(id, buffer.AsSpan(0, n)));
+                done += n;
+                progress?.Invoke(done);
+            }
+        }
+        await send(DesktopFrame.FileEnd, DesktopProtocol.FileId(id));
+    }
 }
 
 /// <summary>

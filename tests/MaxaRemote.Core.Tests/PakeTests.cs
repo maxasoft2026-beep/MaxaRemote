@@ -90,3 +90,69 @@ public class ConnectionLogTests
         File.Delete(file);
     }
 }
+
+public class FileTransferTests
+{
+    [Theory]
+    [InlineData("report.pdf", "report.pdf")]
+    [InlineData("..\\..\\Windows\\evil.dll", "evil.dll")]
+    [InlineData("../../etc/passwd", "passwd")]
+    [InlineData("a:b*c?.txt", "a_b_c_.txt")]
+    [InlineData("   ", "file")]
+    public void OnlyTheNameIsKept(string sent, string kept) => Assert.Equal(kept, FileReceiver.SafeName(sent));
+
+    [Fact]
+    public async Task AFileComesWholeAndAnExistingNameIsNotOverwritten()
+    {
+        var root = Directory.CreateTempSubdirectory("maxaremote-files-").FullName;
+        try
+        {
+            var source = Path.Combine(root, "src");
+            var target = Path.Combine(root, "dst");
+            Directory.CreateDirectory(source);
+            Directory.CreateDirectory(target);
+            var file = Path.Combine(source, "data.bin");
+            var bytes = new byte[DesktopProtocol.FileChunkBytes * 3 + 17];
+            new Random(5).NextBytes(bytes);
+            File.WriteAllBytes(file, bytes);
+            File.WriteAllText(Path.Combine(target, "data.bin"), "already here");
+
+            // The frames go through a stream, as over the connection.
+            var wire = new MemoryStream();
+            await FileSender.SendAsync(file, (kind, payload) => DesktopProtocol.WriteAsync(wire, kind, payload, default), null, default);
+            wire.Position = 0;
+            using var receiver = new FileReceiver(() => target);
+            FileResultInfo? result = null;
+            while (DesktopProtocol.Read(wire) is { } frame)
+            {
+                switch (frame.Kind)
+                {
+                    case DesktopFrame.FileStart: Assert.Null(receiver.Start(DesktopProtocol.ReadJson<FileStartInfo>(frame.Payload))); break;
+                    case DesktopFrame.FileData: var (id, data) = DesktopProtocol.ReadFileData(frame.Payload); receiver.Data(id, data.Span); break;
+                    case DesktopFrame.FileEnd: result = receiver.End(DesktopProtocol.ReadFileId(frame.Payload)); break;
+                }
+            }
+            Assert.True(result!.Ok);
+            Assert.Equal(Path.Combine(target, "data (2).bin"), result.Text);
+            Assert.Equal(bytes, File.ReadAllBytes(result.Text));
+            Assert.Equal("already here", File.ReadAllText(Path.Combine(target, "data.bin")));
+            Assert.Empty(Directory.GetFiles(target, "*.maxaremote-part"));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void AHalfReceivedFileIsDeleted()
+    {
+        var target = Directory.CreateTempSubdirectory("maxaremote-files-").FullName;
+        try
+        {
+            var receiver = new FileReceiver(() => target);
+            Assert.Null(receiver.Start(new FileStartInfo { Id = 7, Name = "big.iso", Size = 1000 }));
+            receiver.Data(7, new byte[10]);
+            receiver.Dispose(); // the session ended in the middle
+            Assert.Empty(Directory.GetFiles(target));
+        }
+        finally { Directory.Delete(target, true); }
+    }
+}

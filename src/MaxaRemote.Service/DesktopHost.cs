@@ -134,7 +134,7 @@ public sealed class DesktopHost
 
     private static string Language()
     {
-        try { return AppSettings.Load().Language == "bg" ? "bg" : "en"; }
+        try { return Languages.Normalize(AppSettings.Load().Language); }
         catch { return "en"; }
     }
 

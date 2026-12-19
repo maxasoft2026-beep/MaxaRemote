@@ -115,6 +115,18 @@ public sealed class DesktopClient : IAsyncDisposable
     public Task SendClipboardAsync(string text) =>
         DesktopProtocol.Clipboard(text) is { } payload ? SendAsync(DesktopFrame.Clipboard, payload) : Task.CompletedTask;
 
+    /// <summary>Show one monitor of the other computer (its number), or all of them (-1).</summary>
+    public Task SendSelectMonitorAsync(int monitor) => SendAsync(DesktopFrame.SelectMonitor, DesktopProtocol.Int(monitor));
+
+    /// <summary>"Get files": the other computer shows a window to choose files and sends them.</summary>
+    public Task SendFilePickAsync() => SendAsync(DesktopFrame.FilePick, Array.Empty<byte>());
+
+    public Task SendResultAsync(FileResultInfo result) => SendAsync(DesktopFrame.FileResult, DesktopProtocol.Json(result));
+
+    /// <summary>Sends a file in pieces; <paramref name="progress"/> gets the bytes sent so far.</summary>
+    public Task SendFileAsync(string path, Action<long>? progress, CancellationToken ct) =>
+        FileSender.SendAsync(path, SendAsync, progress, ct);
+
     private async Task SendAsync(DesktopFrame kind, byte[] payload)
     {
         await _write.WaitAsync();
