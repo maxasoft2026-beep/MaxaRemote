@@ -184,7 +184,8 @@ public sealed class AccessDialog
         _clients.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColPaired"), Binding = new System.Windows.Data.Binding("PairedUtc") { Converter = LocalTimeConverter.I, StringFormat = "{0:yyyy-MM-dd HH:mm}" }, Width = 130 });
         _clients.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColLastSeen"), Binding = new System.Windows.Data.Binding("LastSeenUtc") { Converter = LocalTimeConverter.I, StringFormat = "{0:yyyy-MM-dd HH:mm}" }, Width = 130 });
         root.Children.Add(_clients);
-        root.Children.Add(Ui.Row(Ui.Button(Loc.T("Remove"), async (_, _) => await RemoveClientAsync())));
+        root.Children.Add(Ui.Row(Ui.Button(Loc.T("Remove"), async (_, _) => await RemoveClientAsync()),
+            Ui.Button(Loc.T("ConnectionLog"), async (_, _) => await ShowLogAsync())));
         root.Children.Add(_message);
         var close = Ui.Row(Ui.Button(Loc.T("Close"), (_, _) => _window.Close()));
         close.HorizontalAlignment = HorizontalAlignment.Right;
@@ -222,6 +223,21 @@ public sealed class AccessDialog
             if (_info is not { Enabled: true }) return;
         }
         await SendAsync("remote-pair-start");
+    }
+
+    /// <summary>"Connection log…": who connected to this computer and when, newest first.</summary>
+    private async Task ShowLogAsync()
+    {
+        try
+        {
+            var r = await _local.SendAsync(new ControlRequest { Command = "connection-log" }, 10000);
+            if (!r.Ok) { _message.Text = r.Message; return; }
+            new LogWindow(_window, r.Log ?? new List<ConnectionLogEntry>()).ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            _message.Text = Loc.T("ServiceDown") + " – " + ex.Message;
+        }
     }
 
     private async Task RemoveClientAsync()
@@ -283,4 +299,59 @@ public sealed class AccessDialog
 
     private static bool SameClients(List<PairedClient> a, List<PairedClient> b) =>
         a.Count == b.Count && a.Zip(b).All(x => x.First.Thumbprint == x.Second.Thumbprint && x.First.LastSeenUtc == x.Second.LastSeenUtc);
+}
+
+/// <summary>The connection log of this computer: when, who (name and address), what, and how long.</summary>
+public sealed class LogWindow : Window
+{
+    private sealed record Row(ConnectionLogEntry E)
+    {
+        public DateTime Start => E.StartUtc.ToLocalTime();
+        public string What => E.Kind switch
+        {
+            "desktop" => Loc.T("LogDesktop"),
+            "paired" => Loc.T("LogPaired"),
+            "wrong-code" => Loc.T("LogWrongCode"),
+            _ => E.Kind,
+        };
+        public string Computer => E.Computer;
+        public string Address => E.Address;
+        public string Duration => E.EndUtc is { } end ? (end - E.StartUtc).ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) : E.Kind == "desktop" ? "…" : "";
+    }
+
+    public LogWindow(Window owner, List<ConnectionLogEntry> entries)
+    {
+        Title = "MaxaRemote – " + Loc.T("ConnectionLogTitle");
+        Owner = owner;
+        Width = 760;
+        Height = 480;
+        FontSize = 13;
+        Background = Brushes.White;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowInTaskbar = false;
+        var grid = new DataGrid
+        {
+            AutoGenerateColumns = false, IsReadOnly = true, HeadersVisibility = DataGridHeadersVisibility.Column,
+            GridLinesVisibility = DataGridGridLinesVisibility.Horizontal, Margin = new Thickness(16, 8, 16, 8),
+            ItemsSource = entries.Select(e => new Row(e)).ToList(),
+        };
+        grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("LogWhen"), Binding = new System.Windows.Data.Binding("Start") { StringFormat = "{0:yyyy-MM-dd HH:mm:ss}" }, Width = 150 });
+        grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("LogWhat"), Binding = new System.Windows.Data.Binding("What"), Width = 170 });
+        grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColName"), Binding = new System.Windows.Data.Binding("Computer"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
+        grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColAddress"), Binding = new System.Windows.Data.Binding("Address"), Width = 130 });
+        grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("LogDuration"), Binding = new System.Windows.Data.Binding("Duration"), Width = 80 });
+        var help = Ui.Text(entries.Count == 0 ? Loc.T("LogEmpty") : Loc.T("LogHelp"), color: Brushes.DimGray);
+        help.Margin = new Thickness(16, 12, 16, 0);
+        var close = Ui.Button(Loc.T("Close"), (_, _) => Close());
+        close.IsCancel = true;
+        close.HorizontalAlignment = HorizontalAlignment.Right;
+        close.Margin = new Thickness(0, 0, 16, 12);
+        var root = new DockPanel();
+        DockPanel.SetDock(help, Dock.Top);
+        DockPanel.SetDock(close, Dock.Bottom);
+        root.Children.Add(help);
+        root.Children.Add(close);
+        root.Children.Add(grid);
+        Content = root;
+    }
 }

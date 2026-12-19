@@ -156,3 +156,17 @@ public class FileTransferTests
         finally { Directory.Delete(target, true); }
     }
 }
+
+public class WakeOnLanTests
+{
+    [Fact]
+    public void MagicPacketIsSixFfAndTheMacSixteenTimes()
+    {
+        var p = WakeOnLan.MagicPacket("00-1A-2B-3C-4D-5E");
+        Assert.Equal(102, p.Length);
+        Assert.All(p[..6], b => Assert.Equal(0xFF, b));
+        Assert.Equal(new byte[] { 0x00, 0x1A, 0x2B, 0x3C, 0x4D, 0x5E }, p[96..]);
+        Assert.Equal(p, WakeOnLan.MagicPacket("001A2B3C4D5E"));
+        Assert.Throws<ArgumentException>(() => WakeOnLan.MagicPacket("12:34"));
+    }
+}

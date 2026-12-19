@@ -87,6 +87,7 @@ public sealed class MainWindow : Window
             Ui.Button(Loc.T("Connect"), (_, _) => Connect(), primary: true),
             Ui.Button(Loc.T("AddComputer"), (_, _) => Add()),
             Ui.Button(Loc.T("CheckConnection"), async (_, _) => await CheckAsync()),
+            Ui.Button(Loc.T("WakeUp"), async (_, _) => await WakeAsync()),
             Ui.Button(Loc.T("RemoveComputer"), (_, _) => Remove()));
         // Right of the buttons: Help, and "Support" (free program: opens the donation block of the site, PayPal).
         var help = Ui.Button(Loc.T("Help"), (_, _) => new HelpWindow(this).ShowDialog());
@@ -200,8 +201,39 @@ public sealed class MainWindow : Window
         try
         {
             var r = await new RemoteChannel(computer, ClientStore.Certificate).SendAsync(new ControlRequest { Command = "ping" }, 10000);
+            if (r.Macs is { Count: > 0 } macs) Updates.Remember(computer, macs);
             _message.Foreground = r.Ok ? Brushes.DarkGreen : Brushes.DarkRed;
             _message.Text = r.Ok ? Ui.F("CheckOk", computer.Name, r.Version) : r.Message;
+            if (r.Ok && !Versions.Compatible(r.Version, RemoteListener.Version))
+            {
+                _message.Foreground = Brushes.DarkOrange;
+                _message.Text = Versions.IsNewer(r.Version, RemoteListener.Version)
+                    ? Ui.F("VersionNewerThere", computer.Name, r.Version, RemoteListener.Version)
+                    : Ui.F("VersionOlderThere", computer.Name, string.IsNullOrEmpty(r.Version) ? "0.2" : r.Version, RemoteListener.Version);
+            }
+        }
+        catch (Exception ex)
+        {
+            _message.Foreground = Brushes.DarkRed;
+            _message.Text = ex.Message;
+        }
+    }
+
+    /// <summary>"Wake up": Wake-on-LAN to the network cards the computer had at the last check or connection.</summary>
+    private async Task WakeAsync()
+    {
+        if (Selected() is not { } computer) return;
+        if (computer.Macs.Count == 0)
+        {
+            _message.Foreground = Brushes.DarkOrange;
+            _message.Text = Ui.F("WakeNoMac", computer.Name);
+            return;
+        }
+        try
+        {
+            await WakeOnLan.SendAsync(computer.Macs, computer.Host);
+            _message.Foreground = Brushes.DarkGreen;
+            _message.Text = Ui.F("WakeSent", computer.Name);
         }
         catch (Exception ex)
         {
