@@ -68,6 +68,9 @@ public sealed class KnownComputer
     public string ServerThumbprint { get; set; } = "";
 
     public DateTime PairedUtc { get; set; }
+
+    /// <summary>MAC addresses of its network cards, learned at each check of the connection (for "Wake up").</summary>
+    public List<string> Macs { get; set; } = new();
 }
 
 public sealed class KnownComputerList

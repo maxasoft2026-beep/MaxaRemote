@@ -10,11 +10,15 @@ namespace MaxaRemote.Service;
 public sealed class CommandHandler
 {
     private readonly RemoteHost _remote;
+    private readonly MaxaRemote.Core.Update.Updater _updater;
+    private readonly UpdateService _updates;
     private readonly ILogger<CommandHandler> _logger;
 
-    public CommandHandler(RemoteHost remote, ILogger<CommandHandler> logger)
+    public CommandHandler(RemoteHost remote, MaxaRemote.Core.Update.Updater updater, UpdateService updates, ILogger<CommandHandler> logger)
     {
         _remote = remote;
+        _updater = updater;
+        _updates = updates;
         _logger = logger;
     }
 
@@ -67,6 +71,18 @@ public sealed class CommandHandler
                 if (string.IsNullOrEmpty(request.ClientThumbprint)) return new ControlResponse { Message = "No computer chosen." };
                 if (_remote.RemoveClient(request.ClientThumbprint)) _logger.LogInformation("Paired computer removed");
                 return new ControlResponse { Ok = true, Remote = _remote.GetInfo() };
+
+            case "connection-log":
+                return new ControlResponse { Ok = true, Log = ConnectionLog.ForThisComputer().Read() };
+
+            case "update-now":
+            {
+                // "Update now" in the window: check at once and install even though the window is open
+                // (the installer closes it). The answer comes before the installer starts.
+                var result = _updater.CheckAndApplyAsync(_updates.InUse, now: true).GetAwaiter().GetResult();
+                _logger.LogInformation("Update now: {Result}", result);
+                return new ControlResponse { Ok = true, Message = result };
+            }
 
             default:
                 return new ControlResponse { Message = $"Unknown command: {request.Command}" };

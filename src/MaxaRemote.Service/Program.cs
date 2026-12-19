@@ -23,6 +23,10 @@ builder.Services.AddWindowsService(options => options.ServiceName = "MaxaRemote"
 builder.Services.AddSingleton(_ => AppPaths.TestMode
     ? new RemoteHost(AppPaths.RemoteFile, AppPaths.RemoteIdentityFile, machineScope: false)
     : RemoteHost.ForThisComputer());
+builder.Services.AddSingleton(sp => new MaxaRemote.Core.Update.Updater(AppPaths.DataDirectory,
+    message => sp.GetRequiredService<ILogger<UpdateService>>().LogInformation("{Message}", message)));
+builder.Services.AddSingleton<UpdateService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateService>());
 builder.Services.AddSingleton<CommandHandler>();
 builder.Services.AddSingleton<DesktopHost>();
 builder.Services.AddHostedService<ControlServer>();

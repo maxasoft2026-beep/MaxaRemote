@@ -47,3 +47,46 @@ public class PakeTests
         Assert.Throws<Org.BouncyCastle.Crypto.CryptoException>(() => bad.ToPayload());
     }
 }
+
+public class UpdaterTests
+{
+    private static System.Text.Json.JsonDocument Doc(string version, string url) => System.Text.Json.JsonDocument.Parse(
+        "{\"apps\":{\"MaxaRemote\":{\"version\":\"" + version + "\",\"url\":\"" + url + "\",\"sha256\":\"AB\",\"size\":1}}}");
+
+    [Fact]
+    public void OnlyANewerVersionOverHttpsIsTaken()
+    {
+        Assert.NotNull(MaxaRemote.Core.Update.Updater.Parse(Doc("0.3.1", "https://github.com/x.exe"), "0.3.0"));
+        Assert.Null(MaxaRemote.Core.Update.Updater.Parse(Doc("0.3.0", "https://github.com/x.exe"), "0.3.0"));
+        Assert.Null(MaxaRemote.Core.Update.Updater.Parse(Doc("0.4.0", "http://github.com/x.exe"), "0.3.0"));
+        Assert.Null(MaxaRemote.Core.Update.Updater.Parse(System.Text.Json.JsonDocument.Parse("{\"apps\":{}}"), "0.3.0"));
+    }
+
+    [Fact]
+    public void AnUnsignedFileIsNotTakenForMaxaSoft()
+    {
+        var f = Path.GetTempFileName();
+        try { File.WriteAllText(f, "not a program"); Assert.False(MaxaRemote.Core.Update.Updater.SignedByMaxaSoft(f)); }
+        finally { File.Delete(f); }
+    }
+}
+
+public class ConnectionLogTests
+{
+    [Fact]
+    public void SessionsShowOnceWithTheirEndAndNewestFirst()
+    {
+        // Its own file, without Sandbox (which changes the data folder of the other tests running at the same time).
+        var file = Path.Combine(Path.GetTempPath(), "maxaremote-log-" + Guid.NewGuid().ToString("N") + ".log");
+        var log = new MaxaRemote.Core.Remote.ConnectionLog(file);
+        var first = new MaxaRemote.Core.Remote.ConnectionLogEntry { StartUtc = DateTime.UtcNow.AddMinutes(-10), Kind = "desktop", Computer = "A", Address = "10.0.0.2" };
+        log.Add(first);
+        log.SessionEnded(first);
+        log.Add(new MaxaRemote.Core.Remote.ConnectionLogEntry { StartUtc = DateTime.UtcNow, Kind = "wrong-code", Computer = "B", Address = "10.0.0.3" });
+        var read = log.Read();
+        Assert.Equal(2, read.Count);
+        Assert.Equal("wrong-code", read[0].Kind);
+        Assert.NotNull(read[1].EndUtc);
+        File.Delete(file);
+    }
+}

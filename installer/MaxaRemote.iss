@@ -2,6 +2,7 @@
 ;   ISCC.exe /DAppVersion=0.1.0 /DDistDir=..\dist\MaxaRemote /O..\dist installer\MaxaRemote.iss
 ; Installs the window, the service and the screen helper into Program Files, registers the Windows service
 ; "MaxaRemote" (automatic start, restart after a crash) and makes shortcuts. An upgrade keeps the paired computers.
+; Quiet update (from the service): MaxaRemote-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /UPDATE=1 – keeps all settings.
 ; Access from other computers stays OFF until it is switched on in the program on this computer.
 
 #ifndef AppVersion
@@ -62,8 +63,14 @@ bg.RemoveData=Да махна ли и настройките на MaxaRemote?%n%
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
+[InstallDelete]
+; Only the copy of the setup of this version stays (the way back of the next update).
+Type: files; Name: "{commonappdata}\MaxaRemote\update\installed\MaxaRemote-Setup-*"
+
 [Files]
 Source: "{#DistDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignoreversion recursesubdirs createallsubdirs
+; A copy of this setup: the way back if a later update does not start (automatic rollback).
+Source: "{srcexe}"; DestDir: "{commonappdata}\MaxaRemote\update\installed"; DestName: "MaxaRemote-Setup-{#AppVersion}.exe"; Flags: external ignoreversion
 
 [Icons]
 Name: "{autoprograms}\MaxaRemote"; Filename: "{app}\MaxaRemote.exe"

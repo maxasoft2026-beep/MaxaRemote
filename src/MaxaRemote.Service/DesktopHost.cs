@@ -22,6 +22,9 @@ public sealed class DesktopHost
 
     public DesktopHost(ILogger<DesktopHost> logger) => _logger = logger;
 
+    /// <summary>A remote desktop session to this computer is open.</summary>
+    public bool Busy => _one.CurrentCount == 0;
+
     public async Task RunAsync(Stream connection, string clientName, CancellationToken ct)
     {
         if (!await _one.WaitAsync(0, ct))
