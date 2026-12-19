@@ -25,7 +25,8 @@ public sealed class RemoteServer : BackgroundService
         Firewall.Apply(_host.Snapshot(), _logger);
         var listener = new RemoteListener(_host, _desktop.RunAsync,
             message => _logger.LogInformation("{Message}", message),
-            bindAddress: AppPaths.TestMode ? System.Net.IPAddress.Loopback : null);
+            bindAddress: AppPaths.TestMode ? System.Net.IPAddress.Loopback : null,
+            connectionLog: ConnectionLog.ForThisComputer());
         return listener.RunAsync(stoppingToken);
     }
 }

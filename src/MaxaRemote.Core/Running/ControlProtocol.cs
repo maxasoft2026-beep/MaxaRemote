@@ -13,14 +13,22 @@ namespace MaxaRemote.Core.Running;
 public sealed class ControlRequest
 {
     /// <summary>
-    /// "ping", "pair" (remote only), "desktop" (remote only, then frames),
-    /// "remote-get", "remote-set", "remote-pair-start", "remote-pair-stop", "remote-remove-client" (this computer only).
+    /// "ping", "pair-pake" (remote only, two requests on one connection), "desktop" (remote only, then frames),
+    /// "remote-get", "remote-set", "remote-pair-start", "remote-pair-stop", "remote-remove-client",
+    /// "connection-log", "update-now" (this computer only).
     /// </summary>
     public string Command { get; set; } = "ping";
 
-    /// <summary>pair, desktop: the name of the connecting computer; pair: its proof that it knows the code.</summary>
+    /// <summary>pair-pake, desktop: the name of the connecting computer.</summary>
     public string? ComputerName { get; set; }
-    public string? Proof { get; set; }
+
+    /// <summary>The MaxaRemote version of the computer that asks (from 0.3.0).</summary>
+    public string? Version { get; set; }
+
+    /// <summary>pair-pake: the J-PAKE messages of the computer that types the code (first request: 1; second: 2 and 3).</summary>
+    public PakeRound1? Pake1 { get; set; }
+    public PakeRound2? Pake2 { get; set; }
+    public PakeRound3? Pake3 { get; set; }
 
     /// <summary>remote-set: switch access to this computer on or off and the TCP port.</summary>
     public bool? RemoteEnabled { get; set; }
@@ -40,10 +48,18 @@ public sealed class ControlResponse
     /// <summary>Name of the computer that answered.</summary>
     public string MachineName { get; set; } = "";
 
-    /// <summary>pair: the service's proof that it knows the code too.</summary>
-    public string? Proof { get; set; }
+    /// <summary>pair-pake: the J-PAKE messages of the managed computer (first answer: 1 and 2; second: 3).</summary>
+    public PakeRound1? Pake1 { get; set; }
+    public PakeRound2? Pake2 { get; set; }
+    public PakeRound3? Pake3 { get; set; }
+
+    /// <summary>ping: the network cards of the computer that answered (MAC addresses), for "Wake up".</summary>
+    public List<string>? Macs { get; set; }
 
     public RemoteInfo? Remote { get; set; }
+
+    /// <summary>connection-log: the last connections to this computer, newest first.</summary>
+    public List<ConnectionLogEntry>? Log { get; set; }
 }
 
 /// <summary>A way to reach a MaxaRemote service: the local pipe or a TLS connection to another computer.</summary>

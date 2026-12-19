@@ -20,8 +20,26 @@ public sealed class PairingCodeKeptTests : IDisposable
 
     public void Dispose() => _dir.Dispose();
 
-    private static string Proof(RemoteHost host, string code, string client) =>
-        Pairing.Proof(code, "client", Identity.Thumbprint(host.Certificate), client);
+    /// <summary>The client side of J-PAKE run against the host directly (no network).</summary>
+    internal static bool Pair(RemoteHost host, string clientThumb, string code)
+    {
+        var me = Pairing.NewParticipant("client", clientThumb, code);
+        var (run, _) = host.BeginPair(clientThumb, "laptop", PakeRound1.From(me.CreateRound1PayloadToSend()));
+        if (run is null) return false;
+        try
+        {
+            me.ValidateRound1PayloadReceived(run.Round1.ToPayload());
+            var round2 = PakeRound2.From(me.CreateRound2PayloadToSend());
+            me.ValidateRound2PayloadReceived(run.Round2.ToPayload());
+            var key = me.CalculateKeyingMaterial();
+            var (ok, _, round3) = host.FinishPair(run, round2, PakeRound3.From(me.CreateRound3PayloadToSend(key)));
+            if (ok) me.ValidateRound3PayloadReceived(round3!.ToPayload(), key);
+            return ok;
+        }
+        catch (Org.BouncyCastle.Crypto.CryptoException) { return false; }
+    }
+
+    private static string Wrong(string code) => Pairing.Normalize(code)[..5] + (Pairing.Normalize(code)[5] == '9' ? '0' : (char)(Pairing.Normalize(code)[5] + 1));
 
     [Fact]
     public void CodeIsValidForThreeDays()
@@ -45,8 +63,7 @@ public sealed class PairingCodeKeptTests : IDisposable
         var again = NewHost(); // e.g. the computer was restarted
         Assert.Equal(code, again.GetInfo().PairingCode);
         Assert.Equal(until, again.GetInfo().PairingExpiresUtc);
-        var (ok, _, _) = again.TryPair("CLIENT1", "laptop", Proof(again, code, "CLIENT1"));
-        Assert.True(ok);
+        Assert.True(Pair(again, "C1C1", code));
 
         // Used once: gone, also after the next restart.
         Assert.Null(NewHost().GetInfo().PairingCode);
@@ -70,13 +87,39 @@ public sealed class PairingCodeKeptTests : IDisposable
         host.Set(true, 47812);
         var code = host.StartPairing();
         for (var i = 0; i < Pairing.MaxWrongAttempts - 1; i++)
-            Assert.False(host.TryPair("X", "x", "wrong").Ok);
+            Assert.False(Pair(host, "AB12", Wrong(code)));
 
         var again = NewHost();
         Assert.Equal(code, again.GetInfo().PairingCode);
-        Assert.False(again.TryPair("X", "x", "wrong").Ok); // the fifth one
+        Assert.False(Pair(again, "AB12", Wrong(code))); // the fifth one
         Assert.Null(again.GetInfo().PairingCode);
         Assert.Null(NewHost().GetInfo().PairingCode);
+    }
+
+    [Fact]
+    public void RightCodePairsAndAnyOtherCodeDoesNot()
+    {
+        var host = NewHost();
+        host.Set(true, 47812);
+        var code = host.StartPairing();
+        Assert.False(Pair(host, "AB12", Wrong(code)));
+        Assert.Empty(host.Snapshot().Clients);
+        Assert.True(Pair(host, "AB12", code));
+        Assert.Equal("AB12", Assert.Single(host.Snapshot().Clients).Thumbprint);
+        Assert.Null(host.GetInfo().PairingCode); // one code, one computer
+    }
+
+    [Fact]
+    public void FirstMessageMustCarryTheCertificateOfTheConnection()
+    {
+        var host = NewHost();
+        host.Set(true, 47812);
+        var code = host.StartPairing();
+        // A computer in the middle forwards a first message made for another certificate: refused.
+        var me = Pairing.NewParticipant("client", "AB12", code);
+        var (run, message) = host.BeginPair("CD34", "x", PakeRound1.From(me.CreateRound1PayloadToSend()));
+        Assert.Null(run);
+        Assert.Equal(RemoteHost.WrongCodeMessage, message);
     }
 
     [Fact]

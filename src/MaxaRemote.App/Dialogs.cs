@@ -61,7 +61,7 @@ public sealed class AddComputerDialog
     private readonly Window _window;
     private readonly TextBox _address = new();
     private readonly TextBox _port = new() { Width = 90, HorizontalAlignment = HorizontalAlignment.Left, Text = RemoteConfig.DefaultPort.ToString(CultureInfo.InvariantCulture) };
-    private readonly TextBox _code = new() { FontFamily = new FontFamily("Consolas"), FontSize = 16, CharacterCasing = CharacterCasing.Upper };
+    private readonly TextBox _code = new() { FontFamily = new FontFamily("Consolas"), FontSize = 18, MaxLength = 9, Width = 140, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly TextBox _name = new();
     private readonly TextBlock _status = Ui.Text("");
     private readonly Button _pair;

@@ -18,6 +18,7 @@ public sealed class RemoteListener
     public delegate Task<ControlResponse> Handler(ControlRequest request, string clientName, CancellationToken ct);
 
     private readonly RemoteHost _host;
+    private readonly ConnectionLog? _connectionLog;
     private readonly Handler? _handler;
     private readonly Action<string>? _log;
     private readonly SemaphoreSlim _connections = new(16);
@@ -36,9 +37,11 @@ public sealed class RemoteListener
     /// <param name="bindAddress">Null: all addresses (IPv4 and IPv6). Test mode: 127.0.0.1.</param>
     /// <param name="desktop">Null: this computer offers no remote desktop.</param>
     /// <param name="handler">Null: only "ping" is answered besides pairing and the remote desktop.</param>
-    public RemoteListener(RemoteHost host, DesktopHandler? desktop, Action<string>? log = null, IPAddress? bindAddress = null, Handler? handler = null)
+    public RemoteListener(RemoteHost host, DesktopHandler? desktop, Action<string>? log = null, IPAddress? bindAddress = null, Handler? handler = null,
+        ConnectionLog? connectionLog = null)
     {
         _host = host;
+        _connectionLog = connectionLog;
         _handler = handler;
         _log = log;
         _bindAddress = bindAddress;
@@ -143,11 +146,15 @@ public sealed class RemoteListener
 
                 ControlResponse response;
                 var command = request.Command.ToLowerInvariant();
-                if (command == "pair")
+                if (command == "pair-pake")
                 {
-                    var (ok, message, proof) = _host.TryPair(thumb, request.ComputerName, request.Proof);
-                    response = new ControlResponse { Ok = ok, Message = message, Proof = proof };
-                    _log?.Invoke($"Remote access: pairing from {remote} ({request.ComputerName}): {message}");
+                    await PairAsync(ssl, thumb, request, remote, stoppingToken);
+                    return;
+                }
+                else if (command == "pair")
+                {
+                    // MaxaRemote 0.2 and older: a 12-character code and another way of pairing.
+                    response = new ControlResponse { Message = Versions.TooOldMessage(request.Version, Version) };
                 }
                 else if (!paired)
                 {
@@ -157,13 +164,26 @@ public sealed class RemoteListener
                 {
                     response = new ControlResponse { Message = "Remote access can be changed only on the computer itself." };
                 }
+                else if (command == DesktopProtocol.Command && _desktop is not null && !Versions.Compatible(request.Version, Version))
+                {
+                    // Different versions do not work together: said plainly instead of a session that half works.
+                    await DesktopProtocol.WriteAsync(ssl, DesktopFrame.Error,
+                        DesktopProtocol.Error(Versions.MismatchMessage(request.Version, Version)), stoppingToken);
+                    return;
+                }
                 else if (command == DesktopProtocol.Command && _desktop is not null)
                 {
                     // The connection stays open for the session: frames instead of one answer.
                     _host.Touch(thumb);
                     _log?.Invoke($"Remote desktop: started by {name} ({remote})");
+                    var entry = new ConnectionLogEntry { StartUtc = DateTime.UtcNow, Kind = "desktop", Computer = name, Address = remote.ToString() };
+                    _connectionLog?.Add(entry);
                     try { await _desktop(ssl, name, stoppingToken); }
-                    finally { _log?.Invoke($"Remote desktop: ended ({name})"); }
+                    finally
+                    {
+                        _connectionLog?.SessionEnded(entry);
+                        _log?.Invoke($"Remote desktop: ended ({name})");
+                    }
                     return;
                 }
                 else if (command == DesktopProtocol.Command)
@@ -178,13 +198,14 @@ public sealed class RemoteListener
                 else if (command == "ping")
                 {
                     _host.Touch(thumb);
-                    response = new ControlResponse { Ok = true, Version = Version };
+                    response = new ControlResponse { Ok = true, Version = Version, Macs = MacAddresses() };
                 }
                 else
                 {
                     response = new ControlResponse { Message = $"Unknown command: {request.Command}" };
                 }
                 response.MachineName = Environment.MachineName;
+                if (response.Version.Length == 0) response.Version = Version;
                 await LineIO.WriteJsonAsync(ssl, response, stoppingToken);
             }
             catch (Exception ex) when (ex is IOException or AuthenticationException or OperationCanceledException
@@ -196,6 +217,69 @@ public sealed class RemoteListener
             {
                 _connections.Release();
             }
+        }
+    }
+
+    /// <summary>
+    /// Pairing with J-PAKE on one connection: the first request carries the other side's first message and is
+    /// answered with this side's first two; the second carries its last two and is answered with this side's last.
+    /// </summary>
+    private async Task PairAsync(Stream ssl, string thumb, ControlRequest first, IPAddress remote, CancellationToken stoppingToken)
+    {
+        var (run, message) = _host.BeginPair(thumb, first.ComputerName, first.Pake1);
+        if (run is null)
+        {
+            Log("wrong-code");
+            await LineIO.WriteJsonAsync(ssl, Answer(new ControlResponse { Message = message }), stoppingToken);
+            return;
+        }
+        await LineIO.WriteJsonAsync(ssl, Answer(new ControlResponse { Ok = true, Pake1 = run.Round1, Pake2 = run.Round2 }), stoppingToken);
+
+        ControlRequest? second;
+        using (var read = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken))
+        {
+            read.CancelAfter(TimeSpan.FromSeconds(30));
+            second = await LineIO.ReadJsonAsync<ControlRequest>(ssl, LineIO.MaxUnpairedRequestBytes, read.Token);
+        }
+        var (ok, text, round3) = _host.FinishPair(run, second?.Pake2, second?.Pake3);
+        _log?.Invoke($"Remote access: pairing from {remote} ({first.ComputerName}): {text}");
+        Log(ok ? "paired" : "wrong-code");
+        await LineIO.WriteJsonAsync(ssl, Answer(new ControlResponse { Ok = ok, Message = text, Pake3 = round3 }), stoppingToken);
+
+        void Log(string kind) => _connectionLog?.Add(new ConnectionLogEntry
+        {
+            StartUtc = DateTime.UtcNow, Kind = kind, Computer = Clean(first.ComputerName), Address = remote.ToString(),
+        });
+    }
+
+    private static ControlResponse Answer(ControlResponse r)
+    {
+        r.MachineName = Environment.MachineName;
+        r.Version = Version;
+        return r;
+    }
+
+    private static string Clean(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? "?" : new string(name.Trim().Where(c => !char.IsControl(c)).Take(64).ToArray());
+
+    /// <summary>The MAC addresses of the wired and wireless network cards that are up (for Wake-on-LAN).</summary>
+    public static List<string> MacAddresses()
+    {
+        try
+        {
+            return System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                .Where(n => n.NetworkInterfaceType is System.Net.NetworkInformation.NetworkInterfaceType.Ethernet
+                            or System.Net.NetworkInformation.NetworkInterfaceType.Wireless80211
+                            or System.Net.NetworkInformation.NetworkInterfaceType.GigabitEthernet)
+                .Select(n => n.GetPhysicalAddress().ToString())
+                .Where(m => m.Length == 12 && m != "000000000000")
+                .Distinct()
+                .Take(8)
+                .ToList();
+        }
+        catch (System.Net.NetworkInformation.NetworkInformationException)
+        {
+            return new List<string>();
         }
     }
 }

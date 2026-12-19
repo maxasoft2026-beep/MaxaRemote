@@ -38,7 +38,7 @@ public sealed class DesktopClient : IAsyncDisposable
         {
             using var first = CancellationTokenSource.CreateLinkedTokenSource(ct);
             first.CancelAfter(TimeSpan.FromSeconds(30)); // the other side starts its screen helper first
-            await LineIO.WriteJsonAsync(ssl, new ControlRequest { Command = DesktopProtocol.Command, ComputerName = Environment.MachineName }, first.Token);
+            await LineIO.WriteJsonAsync(ssl, new ControlRequest { Command = DesktopProtocol.Command, ComputerName = Environment.MachineName, Version = RemoteListener.Version }, first.Token);
 
             // A refusal before the session (e.g. not paired) comes as one line of JSON instead of frames.
             var b = new byte[1];

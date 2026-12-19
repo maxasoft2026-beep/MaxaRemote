@@ -9,23 +9,29 @@ namespace MaxaRemote.Core.Tests;
 public class PairingCodeTests
 {
     [Fact]
-    public void CodeIsTwelveReadableCharactersInGroups()
+    public void CodeIsSixDigitsInTwoGroups()
     {
-        var code = Pairing.NewCode();
-        Assert.Matches("^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$", code);
-        Assert.True(Pairing.IsWellFormed(code.ToLowerInvariant().Replace("-", " ")));
-        Assert.False(Pairing.IsWellFormed("ABCD-EFGH-JKL0"));
+        for (var i = 0; i < 50; i++)
+        {
+            var code = Pairing.NewCode();
+            Assert.Matches("^[0-9]{3} [0-9]{3}$", code);
+            Assert.True(Pairing.IsWellFormed(code.Replace(" ", "")));
+            Assert.True(Pairing.IsWellFormed(code.Replace(" ", "-")));
+        }
+        Assert.False(Pairing.IsWellFormed("12345"));
+        Assert.False(Pairing.IsWellFormed("12345A"));
+        Assert.False(Pairing.IsWellFormed("ABCD-EFGH-JKLM"));
+        Assert.Equal("482 913", Pairing.Format("482913"));
     }
 
     [Fact]
-    public void ProofDependsOnCodeRoleAndBothCertificates()
+    public void VersionsWorkTogetherOnlyWithTheSameFirstTwoNumbers()
     {
-        var p = Pairing.Proof("ABCD-EFGH-JKLM", "client", "AA", "BB");
-        Assert.True(Pairing.ProofMatches(p, Pairing.Proof("abcdefghjklm", "client", "aa", "bb")));
-        Assert.False(Pairing.ProofMatches(p, Pairing.Proof("ABCD-EFGH-JKLN", "client", "AA", "BB")));
-        Assert.False(Pairing.ProofMatches(p, Pairing.Proof("ABCD-EFGH-JKLM", "server", "AA", "BB")));
-        Assert.False(Pairing.ProofMatches(p, Pairing.Proof("ABCD-EFGH-JKLM", "client", "AC", "BB")));
-        Assert.False(Pairing.ProofMatches(p, null));
+        Assert.True(Versions.Compatible("0.3.0", "0.3.4"));
+        Assert.False(Versions.Compatible("0.2.1", "0.3.0"));
+        Assert.False(Versions.Compatible(null, "0.3.0"));
+        Assert.True(Versions.IsNewer("0.3.10", "0.3.9"));
+        Assert.False(Versions.IsNewer("0.3.0", "0.3.0"));
     }
 
     [Theory]
@@ -111,7 +117,8 @@ public sealed class RemoteConnectionTests : IDisposable
     {
         var code = _host.StartPairing();
         var cert = ClientCert("intruder");
-        var wrong = code[..^1] + (code[^1] == 'A' ? 'B' : 'A');
+        var digits = Pairing.Normalize(code);
+        var wrong = digits[..5] + (digits[5] == '9' ? '0' : (char)(digits[5] + 1));
         for (var i = 0; i < Pairing.MaxWrongAttempts; i++)
             await Assert.ThrowsAsync<InvalidOperationException>(() => RemoteChannel.PairAsync("127.0.0.1", _port, wrong, "", cert));
         // Even the right code no longer works: pairing was closed.

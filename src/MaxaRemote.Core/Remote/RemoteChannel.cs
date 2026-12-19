@@ -33,42 +33,86 @@ public sealed class RemoteChannel : IControlChannel
     }
 
     /// <summary>
-    /// Pairs with a computer that shows a pairing code. Returns the computer to remember, with the
-    /// certificate it showed, after both sides have proved they know the code.
+    /// Pairs with a computer that shows a pairing code (J-PAKE, see <see cref="Pairing"/>). Returns the computer to
+    /// remember, with the certificate it showed, after both sides have proved they used the same code.
     /// </summary>
     public static async Task<KnownComputer> PairAsync(string host, int port, string code, string displayName,
         X509Certificate2 clientCert, CancellationToken ct = default)
     {
-        if (!Pairing.IsWellFormed(code)) throw new ArgumentException("The pairing code has 12 letters and digits, e.g. ABCD-EFGH-JKLM.");
+        if (!Pairing.IsWellFormed(code)) throw new ArgumentException("The pairing code has 6 digits, e.g. 482 913.");
         var clientThumb = Identity.Thumbprint(clientCert);
-
-        // The proof needs the server's certificate, which is known only after the TLS handshake.
-        // So the request is built inside the exchange, once the certificate is in hand.
-        string? serverThumb = null;
-        var (response, seenThumb) = await ExchangeAsync(host, port, clientCert, expectedThumbprint: null, request: null, timeoutMs: 15000, ct,
-            buildRequest: thumb =>
-            {
-                serverThumb = thumb;
-                return new ControlRequest
-                {
-                    Command = "pair",
-                    ComputerName = Environment.MachineName,
-                    Proof = Pairing.Proof(code, "client", thumb, clientThumb),
-                };
-            });
-        if (!response.Ok) throw new InvalidOperationException(response.Message.Length > 0 ? response.Message : "Pairing was refused.");
-        if (serverThumb is null || seenThumb != serverThumb ||
-            !Pairing.ProofMatches(Pairing.Proof(code, "server", serverThumb, clientThumb), response.Proof))
-            throw new InvalidOperationException("The other computer could not prove that it knows the code. Nothing was saved – check the address and try again.");
-
-        return new KnownComputer
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(45000);
+        try
         {
-            Name = string.IsNullOrWhiteSpace(displayName) ? (response.MachineName.Length > 0 ? response.MachineName : host) : displayName.Trim(),
-            Host = host.Trim(),
-            Port = port,
-            ServerThumbprint = serverThumb,
-            PairedUtc = DateTime.UtcNow,
-        };
+            var (tcp, ssl, serverThumb) = await ConnectAsync(host, port, clientCert, expectedThumbprint: null, 15000, timeout.Token);
+            using (tcp)
+            await using (ssl)
+            {
+                var me = Pairing.NewParticipant("client", clientThumb, code);
+                await LineIO.WriteJsonAsync(ssl, new ControlRequest
+                {
+                    Command = "pair-pake", ComputerName = Environment.MachineName, Version = RemoteListener.Version,
+                    Pake1 = PakeRound1.From(me.CreateRound1PayloadToSend()),
+                }, timeout.Token);
+                var first = await LineIO.ReadJsonAsync<ControlResponse>(ssl, LineIO.MaxResponseBytes, timeout.Token)
+                            ?? throw new IOException("The other computer closed the connection without an answer.");
+                if (!first.Ok)
+                {
+                    // MaxaRemote 0.2 and older answer "pair-pake" without a version: say so plainly.
+                    if (string.IsNullOrEmpty(first.Version)) throw new InvalidOperationException(Versions.MismatchMessage(null, RemoteListener.Version));
+                    throw new InvalidOperationException(first.Message.Length > 0 ? first.Message : "Pairing was refused.");
+                }
+
+                PakeRound3 round3;
+                Org.BouncyCastle.Math.BigInteger key;
+                try
+                {
+                    if (first.Pake1 is null || first.Pake2 is null || first.Pake1.Id != Pairing.ParticipantId("server", serverThumb))
+                        throw new Org.BouncyCastle.Crypto.CryptoException("not the computer of this connection");
+                    me.ValidateRound1PayloadReceived(first.Pake1.ToPayload());
+                    var round2 = PakeRound2.From(me.CreateRound2PayloadToSend());
+                    me.ValidateRound2PayloadReceived(first.Pake2.ToPayload());
+                    key = me.CalculateKeyingMaterial();
+                    round3 = PakeRound3.From(me.CreateRound3PayloadToSend(key));
+                    await LineIO.WriteJsonAsync(ssl, new ControlRequest { Command = "pair-pake", Pake2 = round2, Pake3 = round3 }, timeout.Token);
+                }
+                catch (Org.BouncyCastle.Crypto.CryptoException)
+                {
+                    throw new InvalidOperationException("The other computer could not prove that it knows the code. Nothing was saved – check the address and try again.");
+                }
+
+                var last = await LineIO.ReadJsonAsync<ControlResponse>(ssl, LineIO.MaxResponseBytes, timeout.Token)
+                           ?? throw new IOException("The other computer closed the connection without an answer.");
+                if (!last.Ok) throw new InvalidOperationException(last.Message.Length > 0 ? last.Message : "Pairing was refused.");
+                try
+                {
+                    if (last.Pake3 is null) throw new Org.BouncyCastle.Crypto.CryptoException("no proof");
+                    me.ValidateRound3PayloadReceived(last.Pake3.ToPayload(), key);
+                }
+                catch (Org.BouncyCastle.Crypto.CryptoException)
+                {
+                    throw new InvalidOperationException("The other computer could not prove that it knows the code. Nothing was saved – check the address and try again.");
+                }
+
+                return new KnownComputer
+                {
+                    Name = string.IsNullOrWhiteSpace(displayName) ? (last.MachineName.Length > 0 ? last.MachineName : host) : displayName.Trim(),
+                    Host = host.Trim(),
+                    Port = port,
+                    ServerThumbprint = serverThumb,
+                    PairedUtc = DateTime.UtcNow,
+                };
+            }
+        }
+        catch (AuthenticationException ex)
+        {
+            throw new IOException("The secure connection could not be set up: " + ex.Message, ex);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"No answer from {host}:{port}. Is the computer on, is access switched on there (MaxaRemote → \"Access to this computer…\"), and are you in the same network or VPN?");
+        }
     }
 
     private static async Task<(ControlResponse Response, string ServerThumbprint)> ExchangeAsync(
@@ -84,6 +128,7 @@ public sealed class RemoteChannel : IControlChannel
             await using (ssl)
             {
                 var toSend = buildRequest is not null ? buildRequest(seen) : request!;
+                toSend.Version ??= RemoteListener.Version;
                 await LineIO.WriteJsonAsync(ssl, toSend, timeout.Token);
                 var response = await LineIO.ReadJsonAsync<ControlResponse>(ssl, LineIO.MaxResponseBytes, timeout.Token)
                                ?? throw new IOException("The other computer closed the connection without an answer.");

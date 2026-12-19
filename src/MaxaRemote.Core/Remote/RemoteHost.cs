@@ -153,36 +153,98 @@ public sealed class RemoteHost
         }
     }
 
-    /// <summary>
-    /// Checks a pairing request. On success the computer is added and the service's own proof is returned.
-    /// Five wrong proofs close the code, so it cannot be guessed by trying.
-    /// </summary>
-    public (bool Ok, string Message, string? ServerProof) TryPair(string clientThumbprint, string? computerName, string? proof)
+    public const string PairingClosedMessage = "Pairing is not open on this computer. Open MaxaRemote there → \"Access to this computer…\" and press \"Show pairing code\".";
+    public const string WrongCodeMessage = "Wrong code.";
+    public const string TooManyMessage = "Wrong code too many times – pairing was closed. Show a new code on that computer.";
+
+    /// <summary>A pairing in progress on one connection (J-PAKE, server side).</summary>
+    public sealed class PairingRun
     {
+        internal PairingRun(string code, string clientThumbprint, string? computerName, Org.BouncyCastle.Crypto.Agreement.JPake.JPakeParticipant me)
+        {
+            Code = code; ClientThumbprint = clientThumbprint; ComputerName = computerName; Me = me;
+        }
+        internal string Code { get; }
+        internal string ClientThumbprint { get; }
+        internal string? ComputerName { get; }
+        internal Org.BouncyCastle.Crypto.Agreement.JPake.JPakeParticipant Me { get; }
+        public PakeRound1 Round1 { get; internal set; } = new();
+        public PakeRound2 Round2 { get; internal set; } = new();
+    }
+
+    /// <summary>
+    /// First half of a pairing: checks the other side's first message and answers with this side's first two.
+    /// Every run counts as a try at once (a run tests one code); after five the code is closed.
+    /// </summary>
+    public (PairingRun? Run, string Message) BeginPair(string clientThumbprint, string? computerName, PakeRound1? theirs)
+    {
+        string code;
         lock (_lock)
         {
             ExpirePairing();
-            if (_pairingCode is null)
-                return (false, "Pairing is not open on this computer. Open MaxaRemote there → \"Access to this computer…\" and press \"Show pairing code\".", null);
-            var serverThumb = Identity.Thumbprint(Certificate);
-            if (!Pairing.ProofMatches(Pairing.Proof(_pairingCode, "client", serverThumb, clientThumbprint), proof))
+            if (_pairingCode is null) return (null, PairingClosedMessage);
+            if (_wrongAttempts >= Pairing.MaxWrongAttempts) { _pairingCode = null; KeepPairing(); JsonStore.Save(_configFile, _config); return (null, TooManyMessage); }
+            _wrongAttempts++;
+            KeepPairing();
+            JsonStore.Save(_configFile, _config);
+            code = _pairingCode;
+        }
+        if (theirs is null || theirs.Id != Pairing.ParticipantId("client", clientThumbprint)) return (null, WrongCodeMessage);
+        try
+        {
+            var me = Pairing.NewParticipant("server", Identity.Thumbprint(Certificate), code);
+            var run = new PairingRun(code, clientThumbprint, computerName, me) { Round1 = PakeRound1.From(me.CreateRound1PayloadToSend()) };
+            me.ValidateRound1PayloadReceived(theirs.ToPayload());
+            run.Round2 = PakeRound2.From(me.CreateRound2PayloadToSend());
+            return (run, "");
+        }
+        catch (Exception ex) when (ex is Org.BouncyCastle.Crypto.CryptoException or ArgumentException or FormatException)
+        {
+            return (null, WrongCodeMessage);
+        }
+    }
+
+    /// <summary>
+    /// Second half: checks the other side's last two messages. Same code on both sides → the computer is added,
+    /// the code is closed and this side's last message is returned.
+    /// </summary>
+    public (bool Ok, string Message, PakeRound3? Round3) FinishPair(PairingRun run, PakeRound2? theirs2, PakeRound3? theirs3)
+    {
+        PakeRound3 mine;
+        try
+        {
+            if (theirs2 is null || theirs3 is null) throw new Org.BouncyCastle.Crypto.CryptoException("missing");
+            run.Me.ValidateRound2PayloadReceived(theirs2.ToPayload());
+            var key = run.Me.CalculateKeyingMaterial();
+            mine = PakeRound3.From(run.Me.CreateRound3PayloadToSend(key));
+            run.Me.ValidateRound3PayloadReceived(theirs3.ToPayload(), key); // throws when the codes differ
+        }
+        catch (Exception ex) when (ex is Org.BouncyCastle.Crypto.CryptoException or ArgumentException or FormatException or InvalidOperationException)
+        {
+            lock (_lock)
             {
-                if (++_wrongAttempts >= Pairing.MaxWrongAttempts) _pairingCode = null;
-                KeepPairing();
-                JsonStore.Save(_configFile, _config);
-                return (false, _pairingCode is null
-                    ? "Wrong code too many times – pairing was closed. Show a new code on that computer."
-                    : "Wrong code.", null);
+                if (_pairingCode == run.Code && _wrongAttempts >= Pairing.MaxWrongAttempts)
+                {
+                    _pairingCode = null;
+                    KeepPairing();
+                    JsonStore.Save(_configFile, _config);
+                }
+                return (false, _pairingCode is null ? TooManyMessage : WrongCodeMessage, null);
             }
-            var code = _pairingCode;
+        }
+        lock (_lock)
+        {
+            ExpirePairing();
+            // The code may have been closed (or a new one shown) while this run was going on.
+            if (_pairingCode != run.Code) return (false, PairingClosedMessage, null);
             _pairingCode = null; // one code, one computer
             KeepPairing();
-            var name = string.IsNullOrWhiteSpace(computerName) ? "?" : computerName.Trim();
+            var name = string.IsNullOrWhiteSpace(run.ComputerName) ? "?" : run.ComputerName.Trim();
             if (name.Length > 64) name = name[..64];
-            _config.Clients.RemoveAll(c => string.Equals(c.Thumbprint, clientThumbprint, StringComparison.OrdinalIgnoreCase));
-            _config.Clients.Add(new PairedClient { Name = name, Thumbprint = clientThumbprint.ToUpperInvariant(), PairedUtc = DateTime.UtcNow });
+            _config.Clients.RemoveAll(c => string.Equals(c.Thumbprint, run.ClientThumbprint, StringComparison.OrdinalIgnoreCase));
+            _config.Clients.Add(new PairedClient { Name = name, Thumbprint = run.ClientThumbprint.ToUpperInvariant(), PairedUtc = DateTime.UtcNow });
             JsonStore.Save(_configFile, _config);
-            return (true, "Paired.", Pairing.Proof(code, "server", serverThumb, clientThumbprint));
+            return (true, "Paired.", mine);
         }
     }
 

@@ -48,7 +48,7 @@ public sealed class RemoteInfo
     public List<string> Addresses { get; set; } = new();
     public List<PairedClient> Clients { get; set; } = new();
 
-    /// <summary>The pairing code while pairing is open ("ABCD-EFGH-JKLM"), else null.</summary>
+    /// <summary>The pairing code while pairing is open ("482 913"), else null.</summary>
     public string? PairingCode { get; set; }
     public DateTime? PairingExpiresUtc { get; set; }
 
