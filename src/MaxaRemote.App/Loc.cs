@@ -50,7 +50,7 @@ public sealed partial class Loc
         ["Computers"] = new[] { "Computers", "Компютри", "Computer", "Ordinateurs", "Equipos", "Computer" },
         ["ComputersHelp"] = new[]
         {
-            "Paired computers whose screen you can open. Double-click or „Connect“.",
+            "Paired computers whose screen you can open. Double-click or “Connect”.",
             "Сдвоените компютри, чийто екран можете да отворите. Двойно щракване или „Свържи“.",
             "Gekoppelte Computer, deren Bildschirm Sie öffnen können. Doppelklick oder „Verbinden“.",
             "Les ordinateurs associés dont vous pouvez ouvrir l’écran. Double-clic ou « Se connecter ».",
@@ -79,7 +79,7 @@ public sealed partial class Loc
         ["ColLastSeen"] = new[] { "Last connection", "Последна връзка", "Letzte Verbindung", "Dernière connexion", "Última conexión", "Ultima connessione" },
         ["NoComputers"] = new[]
         {
-            "No computers yet. On the other computer open MaxaRemote → „Access to this computer…“ and show a pairing code, then press „Add computer…“ here.",
+            "No computers yet. On the other computer open MaxaRemote → “Access to this computer…” and show a pairing code, then press “Add computer…” here.",
             "Още няма компютри. На другия компютър отворете MaxaRemote → „Достъп до този компютър…“ и покажете код за сдвояване, после натиснете тук „Добави компютър…“.",
             "Noch keine Computer. Öffnen Sie auf dem anderen Computer MaxaRemote → „Zugriff auf diesen Computer…“, lassen Sie einen Kopplungscode anzeigen und drücken Sie dann hier „Computer hinzufügen…“.",
             "Aucun ordinateur pour l’instant. Sur l’autre ordinateur, ouvrez MaxaRemote → « Accès à cet ordinateur… » et affichez un code d’association, puis cliquez ici sur « Ajouter un ordinateur… ».",
@@ -120,7 +120,7 @@ public sealed partial class Loc
         },
         ["WakeNoMac"] = new[]
         {
-            "The network card of {0} is not known yet. Press „Check connection“ or connect once while it is on; after that it can be woken up.",
+            "The network card of {0} is not known yet. Press “Check connection” or connect once while it is on; after that it can be woken up.",
             "Мрежовата карта на {0} още не е известна. Натиснете „Провери връзката“ или се свържете веднъж, докато е включен; след това може да бъде събуждан.",
             "Die Netzwerkkarte von {0} ist noch nicht bekannt. Drücken Sie „Verbindung prüfen“ oder verbinden Sie sich einmal, solange er eingeschaltet ist; danach kann er aufgeweckt werden.",
             "La carte réseau de {0} n’est pas encore connue. Cliquez sur « Vérifier la connexion » ou connectez-vous une fois pendant qu’il est allumé ; ensuite il pourra être réveillé.",
@@ -129,7 +129,7 @@ public sealed partial class Loc
         },
         ["WakeSent"] = new[]
         {
-            "Wake-up signal sent to {0}. If it allows it, it starts within a minute – then press „Check connection“.",
+            "Wake-up signal sent to {0}. If it allows it, it starts within a minute – then press “Check connection”.",
             "Сигналът за събуждане е пратен до {0}. Ако го позволява, тръгва до минута – после натиснете „Провери връзката“.",
             "Wecksignal an {0} gesendet. Wenn er es zulässt, startet er innerhalb einer Minute – drücken Sie dann „Verbindung prüfen“.",
             "Signal de réveil envoyé à {0}. S’il l’autorise, il démarre dans la minute – cliquez ensuite sur « Vérifier la connexion ».",
@@ -211,7 +211,7 @@ public sealed partial class Loc
         ["AddComputerTitle"] = new[] { "Add a computer", "Добавяне на компютър", "Computer hinzufügen", "Ajouter un ordinateur", "Añadir un equipo", "Aggiungi un computer" },
         ["AddComputerHelp"] = new[]
         {
-            "On the other computer open MaxaRemote → „Access to this computer…“ and press „Show pairing code“. Then type its address and the code here.",
+            "On the other computer open MaxaRemote → “Access to this computer…” and press “Show pairing code”. Then type its address and the code here.",
             "На другия компютър отворете MaxaRemote → „Достъп до този компютър…“ и натиснете „Покажи код за сдвояване“. После въведете тук адреса му и кода.",
             "Öffnen Sie auf dem anderen Computer MaxaRemote → „Zugriff auf diesen Computer…“ und drücken Sie „Kopplungscode anzeigen“. Geben Sie dann hier seine Adresse und den Code ein.",
             "Sur l’autre ordinateur, ouvrez MaxaRemote → « Accès à cet ordinateur… » et cliquez sur « Afficher le code d’association ». Saisissez ensuite ici son adresse et le code.",
@@ -233,7 +233,7 @@ public sealed partial class Loc
         ["RemoteTitle"] = new[] { "Access to this computer", "Достъп до този компютър", "Zugriff auf diesen Computer", "Accès à cet ordinateur", "Acceso a este equipo", "Accesso a questo computer" },
         ["RemoteIntro"] = new[]
         {
-            "Other computers with MaxaRemote can see and use the screen of this computer. Only paired computers, only from the local network or a VPN, over an encrypted connection. While someone is connected, a red bar at the top of this screen says who, with a „Disconnect“ button.",
+            "Other computers with MaxaRemote can see and use the screen of this computer. Only paired computers, only from the local network or a VPN, over an encrypted connection. While someone is connected, a red bar at the top of this screen says who, with a “Disconnect” button.",
             "Други компютри с MaxaRemote могат да виждат и ползват екрана на този компютър. Само сдвоени компютри, само от локалната мрежа или през VPN, по криптирана връзка. Докато някой е свързан, горе на този екран има червена лента кой е, с бутон „Прекъсни“.",
             "Andere Computer mit MaxaRemote können den Bildschirm dieses Computers sehen und bedienen. Nur gekoppelte Computer, nur aus dem lokalen Netzwerk oder über ein VPN, über eine verschlüsselte Verbindung. Solange jemand verbunden ist, zeigt ein roter Balken oben auf diesem Bildschirm, wer es ist, mit einer Schaltfläche „Trennen“.",
             "D’autres ordinateurs avec MaxaRemote peuvent voir et utiliser l’écran de cet ordinateur. Uniquement des ordinateurs associés, uniquement depuis le réseau local ou un VPN, par une connexion chiffrée. Tant que quelqu’un est connecté, une barre rouge en haut de cet écran indique qui, avec un bouton « Déconnecter ».",
@@ -249,7 +249,7 @@ public sealed partial class Loc
         ["PairingHeader"] = new[] { "Pair a computer", "Сдвояване на компютър", "Computer koppeln", "Associer un ordinateur", "Emparejar un equipo", "Associa un computer" },
         ["PairingHelp"] = new[]
         {
-            "Press „Show pairing code“ (it also switches access on) and type the 6-digit code on the other computer in „Add computer…“. The code works once, for 3 days, also after a restart; „Close pairing“ cancels it.",
+            "Press “Show pairing code” (it also switches access on) and type the 6-digit code on the other computer in “Add computer…”. The code works once, for 3 days, also after a restart; “Close pairing” cancels it.",
             "Натиснете „Покажи код за сдвояване“ (така и включвате достъпа) и въведете 6-цифрения код на другия компютър в „Добави компютър…“. Кодът важи веднъж, 3 дни, и след рестарт; „Затвори сдвояването“ го отменя.",
             "Drücken Sie „Kopplungscode anzeigen“ (dadurch wird auch der Zugriff eingeschaltet) und geben Sie den 6-stelligen Code auf dem anderen Computer unter „Computer hinzufügen…“ ein. Der Code gilt einmal, 3 Tage lang, auch nach einem Neustart; „Kopplung schließen“ hebt ihn auf.",
             "Cliquez sur « Afficher le code d’association » (cela active aussi l’accès) et saisissez le code à 6 chiffres sur l’autre ordinateur dans « Ajouter un ordinateur… ». Le code sert une fois, pendant 3 jours, même après un redémarrage ; « Fermer l’association » l’annule.",

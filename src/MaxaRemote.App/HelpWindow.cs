@@ -33,6 +33,26 @@ internal static class Links
             return v is null ? "" : $"{v.Major}.{v.Minor}.{v.Build}";
         }
     }
+
+    /// <summary>When this version was installed or updated, in the local date format: the installer writes the
+    /// date (yyyyMMdd) to its uninstall entry. "–" when it is not there (a copy run without installing).</summary>
+    public static string Installed
+    {
+        get
+        {
+            try
+            {
+                using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
+                    @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{78925882-4DF8-45C7-85D0-5364617A867E}_is1");
+                if (key?.GetValue("InstallDate") is string s &&
+                    DateTime.TryParseExact(s, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
+                        System.Globalization.DateTimeStyles.None, out var date))
+                    return date.ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+            }
+            catch { }
+            return "–";
+        }
+    }
 }
 
 /// <summary>"Help": how to use MaxaRemote, step by step, and "About" with the license and the links.</summary>
@@ -70,7 +90,7 @@ public sealed class HelpWindow : Window
 
         // About
         body.Children.Add(Ui.Header(Loc.T("About"), 18));
-        body.Children.Add(Ui.Text(Ui.F("AboutText", Links.Version)));
+        body.Children.Add(Ui.Text(Ui.F("AboutText", Links.Version, Links.Installed)));
         var links = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
         links.Inlines.Add(Link(Loc.T("Website"), Links.Site));
         links.Inlines.Add(new Run("   ·   "));

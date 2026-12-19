@@ -52,7 +52,14 @@ internal static class Ui
         ShowInTaskbar = false,
     };
 
-    public static string F(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, Loc.T(key), args);
+    /// <summary>A text with values filled in. A text that asks for more values than given is shown as it is
+    /// instead of closing the program (Help closed MaxaRemote 0.3.0 this way).</summary>
+    public static string F(string key, params object[] args)
+    {
+        var text = Loc.T(key);
+        try { return string.Format(CultureInfo.CurrentCulture, text, args); }
+        catch (FormatException) { return text; }
+    }
 }
 
 /// <summary>Pairs this computer with another one by its address and the code shown there.</summary>
