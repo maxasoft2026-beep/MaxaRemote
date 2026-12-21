@@ -10,7 +10,7 @@ using MaxaRemote.Core.Remote;
 namespace MaxaRemote.Core.Update;
 
 /// <summary>
-/// Quiet automatic update (rule of 18.12.2026, the same as in MaxaScan): at the start and every 15 minutes the
+/// Quiet automatic update (rule of 21.12.2026, the same as in MaxaScan): at its start and once a day the
 /// service reads the common file with the versions of all MaxaSoft programs on maxasoft.app. A newer MaxaRemote is
 /// downloaded from GitHub, checked (SHA-256 and the Certum signature of MaxaSoft) and installed without any window
 /// while MaxaRemote is not in use. A helper script waits for the new version to report that it started well;
@@ -50,17 +50,92 @@ public sealed class Updater
     /// Reads the versions file: {"apps": {"MaxaRemote": {"version": "0.3.0", "url": "...", "sha256": "...", "size": 123}}}.
     /// Null when there is no newer version or the file cannot be read (then nothing happens, quietly).
     /// </summary>
-    public async Task<Entry?> CheckAsync(CancellationToken ct = default)
+    public async Task<Entry?> CheckAsync(CancellationToken ct = default) => (await ReadAsync(ct)).Entry;
+
+    /// <summary>What is kept between two checks: the last answer of the site and the version tried last.</summary>
+    public sealed class State
+    {
+        public string Url { get; set; } = "";
+        public string ETag { get; set; } = "";
+        public string Body { get; set; } = "";
+        public string TriedVersion { get; set; } = "";
+        public DateTime TriedUtc { get; set; }
+    }
+
+    private string StateFile => Path.Combine(UpdateDir, "check.json");
+
+    private State LoadState()
+    {
+        try { return JsonStore.LoadOrNew<State>(StateFile); }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return new State(); }
+    }
+
+    /// <summary>
+    /// One small request: only the name and the version of the program are sent, and the file comes back only
+    /// when it has changed since the last time. Ok is false when the site could not be read.
+    /// </summary>
+    private async Task<(bool Ok, Entry? Entry)> ReadAsync(CancellationToken ct)
     {
         try
         {
-            using var doc = JsonDocument.Parse(await Http.GetStringAsync(VersionsUrl, ct));
-            return Parse(doc, RemoteListener.Version);
+            var state = LoadState();
+            var known = state.Url == VersionsUrl && state.Body.Length > 0 && state.ETag.Length > 0;
+            using var request = new HttpRequestMessage(HttpMethod.Get, VersionsUrl);
+            request.Headers.TryAddWithoutValidation("User-Agent", $"{App}/{RemoteListener.Version}");
+            if (known) request.Headers.TryAddWithoutValidation("If-None-Match", state.ETag);
+            using var response = await Http.SendAsync(request, ct);
+            string body;
+            if (known && response.StatusCode == System.Net.HttpStatusCode.NotModified) body = state.Body;
+            else
+            {
+                response.EnsureSuccessStatusCode();
+                body = await response.Content.ReadAsStringAsync(ct);
+            }
+            using var doc = JsonDocument.Parse(body);
+            var entry = Parse(doc, RemoteListener.Version);
+            if (body != state.Body || state.Url != VersionsUrl)
+            {
+                state.Url = VersionsUrl;
+                state.ETag = response.Headers.TryGetValues("ETag", out var tags) ? tags.FirstOrDefault() ?? "" : "";
+                state.Body = body;
+                JsonStore.Save(StateFile, state);
+            }
+            return (true, entry);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or IOException or UnauthorizedAccessException
+                                   || ex is TaskCanceledException && !ct.IsCancellationRequested)
         {
-            return null;
+            _log?.Invoke("update check: " + ex.Message);
+            return (false, null);
         }
+    }
+
+    /// <summary>Time to the next check: a day, a little earlier or later, so that computers do not ask all at once.</summary>
+    public static TimeSpan NextCheck() => TimeSpan.FromHours(24) + TimeSpan.FromMinutes(Random.Shared.Next(-120, 121));
+
+    /// <summary>
+    /// A version that was installed but is not the one running did not start well and was taken back.
+    /// It is not tried again by itself for a week (otherwise: install, go back, install… without end).
+    /// </summary>
+    public static bool TriedRecently(State state, string version, DateTime nowUtc) =>
+        state.TriedVersion == version && nowUtc - state.TriedUtc < TimeSpan.FromDays(7);
+
+    private (string File, Entry Entry)? _ready;
+
+    /// <summary>Installs a downloaded version that waited until MaxaRemote is not in use. Asks nothing on the network.</summary>
+    public async Task<bool> ApplyReadyAsync(Func<bool> inUse, CancellationToken ct = default)
+    {
+        if (_ready is null || inUse() || !await _one.WaitAsync(0, ct)) return false;
+        try
+        {
+            if (_ready is not { } ready) return false;
+            _ready = null;
+            if (!Accepted(ready.File, ready.Entry)) return false;
+            Apply(ready.File, ready.Entry.Version);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { _log?.Invoke("update: " + ex.Message); return false; }
+        finally { _one.Release(); }
     }
 
     /// <summary>The entry of MaxaRemote when it is newer than <paramref name="current"/> and comes over https.</summary>
@@ -83,11 +158,18 @@ public sealed class Updater
         if (!await _one.WaitAsync(0, ct)) return "busy";
         try
         {
-            var entry = await CheckAsync(ct);
+            var (ok, entry) = await ReadAsync(ct);
+            if (!ok) return "failed";
             if (entry is null) return "up-to-date";
+            if (!now && TriedRecently(LoadState(), entry.Version, DateTime.UtcNow))
+            {
+                _log?.Invoke($"Update {entry.Version} did not start well before – not tried again by itself for now");
+                return "tried";
+            }
             var setup = await DownloadAsync(entry, ct);
             if (setup is null) return "failed";
-            if (!now && inUse()) { _log?.Invoke($"Update {entry.Version} is ready, waits until MaxaRemote is not in use"); return "waiting"; }
+            if (!now && inUse()) { _log?.Invoke($"Update {entry.Version} is ready, waits until MaxaRemote is not in use"); _ready = (setup, entry); return "waiting"; }
+            _ready = null;
             Apply(setup, entry.Version);
             return "installing " + entry.Version;
         }
@@ -106,16 +188,34 @@ public sealed class Updater
     {
         Directory.CreateDirectory(UpdateDir);
         var file = Path.Combine(UpdateDir, $"{App}-Setup-{entry.Version}.exe");
-        if (!File.Exists(file) || !HashMatches(file, entry.Sha256))
+        if (!File.Exists(file) || !Complete(file, entry))
         {
             var tmp = file + ".part";
             await using (var s = await Http.GetStreamAsync(entry.Url, ct))
             await using (var f = File.Create(tmp)) await s.CopyToAsync(f, ct);
+            // Only a complete file gets the final name: an empty or cut one is never started.
+            if (!Complete(tmp, entry)) { _log?.Invoke($"Update {entry.Version}: empty, cut or changed download – not installed"); File.Delete(tmp); return null; }
             File.Move(tmp, file, true);
+            _log?.Invoke($"Update {entry.Version} downloaded and checked");
         }
-        if (!HashMatches(file, entry.Sha256)) { _log?.Invoke($"Update {entry.Version}: SHA-256 does not match – not installed"); File.Delete(file); return null; }
-        if (!SignedByMaxaSoft(file)) { _log?.Invoke($"Update {entry.Version}: not signed by MaxaSoft – not installed"); File.Delete(file); return null; }
-        return file;
+        return Accepted(file, entry) ? file : null;
+    }
+
+    /// <summary>Not empty, the size and the SHA-256 of the versions file.</summary>
+    public static bool Complete(string file, Entry entry)
+    {
+        var info = new FileInfo(file);
+        return info.Exists && info.Length > 0 && (entry.Size <= 0 || info.Length == entry.Size) && HashMatches(file, entry.Sha256);
+    }
+
+    /// <summary>The last look right before the installer starts (an antivirus may have emptied the file meanwhile).</summary>
+    private bool Accepted(string file, Entry entry)
+    {
+        var why = !File.Exists(file) ? "the file is gone" : !Complete(file, entry) ? "empty or changed file" : !SignedByMaxaSoft(file) ? "not signed by MaxaSoft" : null;
+        if (why is null) return true;
+        _log?.Invoke($"Update {entry.Version}: {why} – not installed");
+        try { File.Delete(file); } catch (IOException) { }
+        return false;
     }
 
     public static bool HashMatches(string file, string sha256)
@@ -144,6 +244,10 @@ public sealed class Updater
     /// </summary>
     public void Apply(string setup, string version)
     {
+        var state = LoadState();
+        state.TriedVersion = version;
+        state.TriedUtc = DateTime.UtcNow;
+        JsonStore.Save(StateFile, state);
         var installed = Path.Combine(UpdateDir, "installed");
         var previous = Directory.Exists(installed)
             ? Directory.GetFiles(installed, $"{App}-Setup-*.exe").OrderByDescending(f => f).FirstOrDefault()

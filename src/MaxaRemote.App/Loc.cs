@@ -140,23 +140,24 @@ public sealed partial class Loc
         // versions and updates
         ["VersionNewerThere"] = new[]
         {
-            "{0} has MaxaRemote {1}, this computer {2}. The two versions do not work together. Update this computer now (it would also update itself within about 15 minutes).",
-            "{0} е с MaxaRemote {1}, този компютър – с {2}. Двете версии не работят заедно. Обновете този компютър сега (той би се обновил и сам до около 15 минути).",
-            "{0} hat MaxaRemote {1}, dieser Computer {2}. Die beiden Versionen arbeiten nicht zusammen. Aktualisieren Sie diesen Computer jetzt (er würde sich auch selbst innerhalb von etwa 15 Minuten aktualisieren).",
-            "{0} a MaxaRemote {1}, cet ordinateur {2}. Les deux versions ne fonctionnent pas ensemble. Mettez cet ordinateur à jour maintenant (il se mettrait aussi à jour tout seul d’ici 15 minutes environ).",
-            "{0} tiene MaxaRemote {1} y este equipo {2}. Las dos versiones no funcionan juntas. Actualice este equipo ahora (también se actualizaría solo en unos 15 minutos).",
-            "{0} ha MaxaRemote {1}, questo computer {2}. Le due versioni non funzionano insieme. Aggiorna ora questo computer (si aggiornerebbe comunque da solo entro circa 15 minuti).",
+            "{0} has MaxaRemote {1}, this computer {2}. The two versions do not work together. Update this computer now (it would also update itself within a day).",
+            "{0} е с MaxaRemote {1}, този компютър – с {2}. Двете версии не работят заедно. Обновете този компютър сега (той би се обновил и сам до един ден).",
+            "{0} hat MaxaRemote {1}, dieser Computer {2}. Die beiden Versionen arbeiten nicht zusammen. Aktualisieren Sie diesen Computer jetzt (er würde sich auch selbst innerhalb eines Tages aktualisieren).",
+            "{0} a MaxaRemote {1}, cet ordinateur {2}. Les deux versions ne fonctionnent pas ensemble. Mettez cet ordinateur à jour maintenant (il se mettrait aussi à jour tout seul d’ici un jour).",
+            "{0} tiene MaxaRemote {1} y este equipo {2}. Las dos versiones no funcionan juntas. Actualice este equipo ahora (también se actualizaría solo en el plazo de un día).",
+            "{0} ha MaxaRemote {1}, questo computer {2}. Le due versioni non funzionano insieme. Aggiorna ora questo computer (si aggiornerebbe comunque da solo entro un giorno).",
         },
         ["VersionOlderThere"] = new[]
         {
-            "{0} has MaxaRemote {1}, this computer {2}. The two versions do not work together. {0} updates itself within about 15 minutes – try again then.",
-            "{0} е с MaxaRemote {1}, този компютър – с {2}. Двете версии не работят заедно. {0} се обновява сам до около 15 минути – опитайте отново тогава.",
-            "{0} hat MaxaRemote {1}, dieser Computer {2}. Die beiden Versionen arbeiten nicht zusammen. {0} aktualisiert sich innerhalb von etwa 15 Minuten selbst – versuchen Sie es dann erneut.",
-            "{0} a MaxaRemote {1}, cet ordinateur {2}. Les deux versions ne fonctionnent pas ensemble. {0} se met à jour tout seul d’ici 15 minutes environ – réessayez ensuite.",
-            "{0} tiene MaxaRemote {1} y este equipo {2}. Las dos versiones no funcionan juntas. {0} se actualiza solo en unos 15 minutos; vuelva a intentarlo entonces.",
-            "{0} ha MaxaRemote {1}, questo computer {2}. Le due versioni non funzionano insieme. {0} si aggiorna da solo entro circa 15 minuti – riprova allora.",
+            "{0} has MaxaRemote {1}, this computer {2}. The two versions do not work together. {0} updates itself within a day – try again then.",
+            "{0} е с MaxaRemote {1}, този компютър – с {2}. Двете версии не работят заедно. {0} се обновява сам до един ден – опитайте отново тогава.",
+            "{0} hat MaxaRemote {1}, dieser Computer {2}. Die beiden Versionen arbeiten nicht zusammen. {0} aktualisiert sich innerhalb eines Tages selbst – versuchen Sie es dann erneut.",
+            "{0} a MaxaRemote {1}, cet ordinateur {2}. Les deux versions ne fonctionnent pas ensemble. {0} se met à jour tout seul d’ici un jour – réessayez ensuite.",
+            "{0} tiene MaxaRemote {1} y este equipo {2}. Las dos versiones no funcionan juntas. {0} se actualiza solo en el plazo de un día; vuelva a intentarlo entonces.",
+            "{0} ha MaxaRemote {1}, questo computer {2}. Le due versioni non funzionano insieme. {0} si aggiorna da solo entro un giorno – riprova allora.",
         },
         ["UpdateNow"] = new[] { "Update now", "Обнови сега", "Jetzt aktualisieren", "Mettre à jour maintenant", "Actualizar ahora", "Aggiorna ora" },
+        ["CheckUpdates"] = new[] { "Check for updates", "Провери за обновление", "Nach Updates suchen", "Rechercher une mise à jour", "Buscar actualizaciones", "Cerca aggiornamenti" },
         ["UpdateChecking"] = new[] { "Looking for the new version…", "Търся новата версия…", "Neue Version wird gesucht…", "Recherche de la nouvelle version…", "Buscando la nueva versión…", "Ricerca della nuova versione…" },
         ["Updating"] = new[]
         {
@@ -170,12 +171,12 @@ public sealed partial class Loc
         ["UpToDate"] = new[] { "MaxaRemote is up to date ({0}).", "MaxaRemote е с последната версия ({0}).", "MaxaRemote ist aktuell ({0}).", "MaxaRemote est à jour ({0}).", "MaxaRemote está actualizado ({0}).", "MaxaRemote è aggiornato ({0})." },
         ["UpdateFailed"] = new[]
         {
-            "The new version could not be downloaded now. MaxaRemote tries again by itself every 15 minutes.",
-            "Новата версия не можа да се изтегли сега. MaxaRemote опитва сама отново на всеки 15 минути.",
-            "Die neue Version konnte jetzt nicht heruntergeladen werden. MaxaRemote versucht es alle 15 Minuten selbst erneut.",
-            "La nouvelle version n’a pas pu être téléchargée pour l’instant. MaxaRemote réessaie tout seul toutes les 15 minutes.",
-            "No se ha podido descargar la nueva versión ahora. MaxaRemote lo vuelve a intentar solo cada 15 minutos.",
-            "Al momento non è stato possibile scaricare la nuova versione. MaxaRemote riprova da solo ogni 15 minuti.",
+            "The new version could not be downloaded now. MaxaRemote tries again by itself within a day.",
+            "Новата версия не можа да се изтегли сега. MaxaRemote опитва сама отново до един ден.",
+            "Die neue Version konnte jetzt nicht heruntergeladen werden. MaxaRemote versucht es innerhalb eines Tages selbst erneut.",
+            "La nouvelle version n’a pas pu être téléchargée pour l’instant. MaxaRemote réessaie tout seul d’ici un jour.",
+            "No se ha podido descargar la nueva versión ahora. MaxaRemote lo vuelve a intentar solo en el plazo de un día.",
+            "Al momento non è stato possibile scaricare la nuova versione. MaxaRemote riprova da solo entro un giorno.",
         },
 
         // remote desktop window

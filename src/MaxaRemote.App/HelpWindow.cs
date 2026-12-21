@@ -98,6 +98,21 @@ public sealed class HelpWindow : Window
         links.Inlines.Add(new Run("   ·   "));
         links.Inlines.Add(Link("❤ " + Loc.T("Donate"), Links.Donate));
         body.Children.Add(links);
+
+        // By hand only; the automatic update stays quiet.
+        var result = Ui.Text("", 4);
+        Button? check = null;
+        check = Ui.Button(Loc.T("CheckUpdates"), async (_, _) =>
+        {
+            check!.IsEnabled = false;
+            result.Text = Loc.T("UpdateChecking");
+            result.Text = await Updates.NowAsync();
+            check.IsEnabled = true;
+        });
+        check.HorizontalAlignment = HorizontalAlignment.Left;
+        check.Margin = new Thickness(0, 8, 0, 0);
+        body.Children.Add(check);
+        body.Children.Add(result);
         body.Children.Add(Ui.Text(Loc.T("DonateText"), 4, color: Brushes.DimGray));
 
         var close = Ui.Button(Loc.T("Close"), (_, _) => Close());

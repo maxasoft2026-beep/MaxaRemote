@@ -16,7 +16,7 @@ Free, open-source remote desktop for Windows. See and use the screen of another 
 - **Several monitors** – choose which monitor of the other computer you see, or all of them; **full screen** with Ctrl+Alt+Enter.
 - **Wake up** a computer that is off (Wake-on-LAN, in the local network).
 - **Connection log** – who connected and when, and every wrong pairing code.
-- **Quiet automatic updates** – checked at start and every 15 minutes, installed while not in use; only a file signed by MaxaSoft, with automatic return to the previous version if the new one does not start. A clear message when the two computers have versions that do not work together, with **Update now**.
+- **Quiet automatic updates** – checked at start and once a day, installed while not in use; only a file signed by MaxaSoft, with automatic return to the previous version if the new one does not start. A clear message when the two computers have versions that do not work together, with **Update now**.
 - **Always visible** – while someone is connected, a red bar at the top of the other screen says who, with a **Disconnect** button.
 - English, Bulgarian, German, French, Spanish and Italian; the language chosen in the installer becomes the program's language.
 
@@ -69,7 +69,7 @@ MaxaRemote is free. If it is useful to you, you can [buy me a coffee via PayPal]
 - **Няколко монитора** – изберете кой монитор на другия компютър да виждате, или всички; **цял екран** с Ctrl+Alt+Enter.
 - **Събуждане** на изключен компютър (Wake-on-LAN, в локалната мрежа).
 - **Дневник на връзките** – кой и кога се е свързвал, и всеки грешен код за сдвояване.
-- **Тихо автоматично обновяване** – проверка при пускане и на всеки 15 минути, инсталиране, докато не се ползва; само файл, подписан от MaxaSoft, с автоматично връщане към предишната версия, ако новата не тръгне. Ясно съобщение, когато двата компютъра са с версии, които не работят заедно, с **Обнови сега**.
+- **Тихо автоматично обновяване** – проверка при пускане и веднъж на ден, инсталиране, докато не се ползва; само файл, подписан от MaxaSoft, с автоматично връщане към предишната версия, ако новата не тръгне. Ясно съобщение, когато двата компютъра са с версии, които не работят заедно, с **Обнови сега**.
 - **Винаги се вижда** – докато някой е свързан, горе на другия екран има червена лента кой е, с бутон **Прекъсни**.
 - Английски, български, немски, френски, испански и италиански; езикът, избран в инсталатора, става езикът на програмата.
 

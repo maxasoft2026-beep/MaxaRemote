@@ -5,8 +5,10 @@ using MaxaRemote.Core.Update;
 namespace MaxaRemote.Service;
 
 /// <summary>
-/// Quiet automatic update: two minutes after the start and then every 15 minutes. MaxaRemote is "in use" while a
-/// remote desktop session runs to or from this computer, or the window is open; then a downloaded update waits.
+/// Quiet automatic update: two minutes after the start and then once a day (24 hours, up to two more or less).
+/// No retries in between: a failed check waits for the next one. MaxaRemote is "in use" while a
+/// remote desktop session runs to or from this computer, or the window is open; then a downloaded update waits;
+/// whether it may be installed is looked at every minute on this computer only, without the network.
 /// </summary>
 public sealed class UpdateService : BackgroundService
 {
@@ -46,7 +48,12 @@ public sealed class UpdateService : BackgroundService
             {
                 var result = await _updater.CheckAndApplyAsync(InUse, now: false, stoppingToken);
                 if (result.StartsWith("installing", StringComparison.Ordinal)) _logger.LogInformation("Update: {Result}", result);
-                await Task.Delay(TimeSpan.FromMinutes(15), stoppingToken);
+                var next = DateTime.UtcNow + Updater.NextCheck();
+                while (DateTime.UtcNow < next)
+                {
+                    await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken);
+                    if (await _updater.ApplyReadyAsync(InUse, stoppingToken)) _logger.LogInformation("Update: installing the version that waited");
+                }
             }
         }
         catch (OperationCanceledException) { }
