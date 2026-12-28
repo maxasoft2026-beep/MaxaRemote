@@ -128,6 +128,47 @@ internal sealed class SessionBar : Form
         Location = new Point(area.Left + (area.Width - Width) / 2, area.Top);
     }
 
+    // Windows can take "always on top" away from the bar, and then a maximized window hides it. The person here
+    // must always see that somebody is connected, so once a second the bar checks itself and comes back.
+    private readonly System.Windows.Forms.Timer _keepOnTop = new() { Interval = 1000 };
+
+    protected override void OnShown(EventArgs e)
+    {
+        base.OnShown(e);
+        _keepOnTop.Tick += (_, _) => KeepOnTop();
+        _keepOnTop.Start();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _keepOnTop.Dispose();
+        base.Dispose(disposing);
+    }
+
+    private void KeepOnTop()
+    {
+        const int GWL_EXSTYLE = -20, WS_EX_TOPMOST = 0x8, SW_SHOWNOACTIVATE = 4;
+        const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+        if (IsIconic(Handle)) ShowWindow(Handle, SW_SHOWNOACTIVATE);
+        if ((GetWindowLong(Handle, GWL_EXSTYLE) & WS_EX_TOPMOST) == 0 || !IsWindowVisible(Handle))
+            SetWindowPos(Handle, new IntPtr(-1), 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsIconic(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(IntPtr hwnd);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hwnd, int command);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr hwnd, int index);
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
+
     /// <summary>Text was copied on this computer (by anyone: the person here or the remote keyboard).</summary>
     public event Action<string>? ClipboardChanged;
 
