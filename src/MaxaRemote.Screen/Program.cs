@@ -1,9 +1,10 @@
+using MaxaRemote.Core.Infrastructure;
 using System.IO.Pipes;
 
 namespace MaxaRemote.Screen;
 
 /// <summary>
-/// MaxaRemote.Screen.exe --pipe NAME [--sas NAME] --client NAME [--lang en|bg|de|fr|es|it]
+/// MaxaRemote.Screen.exe --pipe NAME [--sas NAME] --client NAME [--lang CODE]
 /// Started by the MaxaRemote service in the session on the screen when a paired computer opens a
 /// remote desktop. Talks only to the service over the named pipe and ends with the session.
 /// While it runs, a bar at the top of the screen shows who is connected, with a "Disconnect" button.
@@ -16,7 +17,7 @@ internal static class Program
         var pipeName = Arg(args, "--pipe");
         if (string.IsNullOrEmpty(pipeName)) return 2;
         var client = Arg(args, "--client") ?? "?";
-        var lang = Arg(args, "--lang") ?? "en";
+        var texts = Languages.Load(Arg(args, "--lang") ?? "en");
 
         // Real pixels on every monitor, not scaled ones.
         Native.SetProcessDpiAwarenessContext(Native.DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
@@ -30,7 +31,7 @@ internal static class Program
         var session = new ScreenSession(pipe, Arg(args, "--sas"));
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
-        var bar = new SessionBar(client, lang);
+        var bar = new SessionBar(client, texts);
         session.Ended += () =>
         {
             try { bar.BeginInvoke(() => bar.Close()); } catch { Environment.Exit(0); }
@@ -55,7 +56,7 @@ internal static class Program
                 {
                     using var dialog = new OpenFileDialog
                     {
-                        Multiselect = true, Title = BarTexts.Get(lang, "Pick"), InitialDirectory = UserFolders.Desktop(),
+                        Multiselect = true, Title = texts["ScreenPick"], InitialDirectory = UserFolders.Desktop(),
                         CheckFileExists = true, RestoreDirectory = true,
                     };
                     using var owner = new Form { TopMost = true, ShowInTaskbar = false, Opacity = 0, StartPosition = FormStartPosition.CenterScreen, Size = new Size(1, 1) };
@@ -83,7 +84,7 @@ internal sealed class SessionBar : Form
 {
     public event Action? DisconnectClicked;
 
-    public SessionBar(string client, string lang)
+    public SessionBar(string client, Dictionary<string, string> texts)
     {
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
@@ -98,13 +99,13 @@ internal sealed class SessionBar : Form
         {
             AutoSize = true,
             ForeColor = Color.White,
-            Text = string.Format(BarTexts.Get(lang, "Bar"), client),
+            Text = string.Format(texts["ScreenBar"], client),
             Margin = new Padding(10, 7, 10, 0),
         };
         var button = new Button
         {
             AutoSize = true,
-            Text = BarTexts.Get(lang, "Disconnect"),
+            Text = texts["Disconnect"],
             FlatStyle = FlatStyle.Flat,
             ForeColor = Color.White,
             BackColor = Color.FromArgb(0x80, 0x10, 0x10),
@@ -192,21 +193,4 @@ internal sealed class SessionBar : Form
             return cp;
         }
     }
-}
-
-/// <summary>The few texts of the bar, in the six languages of MaxaRemote (English when the language is unknown).</summary>
-internal static class BarTexts
-{
-    private static readonly Dictionary<string, Dictionary<string, string>> Texts = new()
-    {
-        ["en"] = new() { ["Bar"] = "● Remote connection from {0} (MaxaRemote)", ["Disconnect"] = "Disconnect", ["Pick"] = "MaxaRemote – choose the files to send to the other computer" },
-        ["bg"] = new() { ["Bar"] = "● Отдалечена връзка от {0} (MaxaRemote)", ["Disconnect"] = "Прекъсни", ["Pick"] = "MaxaRemote – изберете файловете, които да се пратят на другия компютър" },
-        ["de"] = new() { ["Bar"] = "● Fernverbindung von {0} (MaxaRemote)", ["Disconnect"] = "Trennen", ["Pick"] = "MaxaRemote – Dateien wählen, die an den anderen Computer gesendet werden" },
-        ["fr"] = new() { ["Bar"] = "● Connexion à distance depuis {0} (MaxaRemote)", ["Disconnect"] = "Déconnecter", ["Pick"] = "MaxaRemote – choisissez les fichiers à envoyer à l’autre ordinateur" },
-        ["es"] = new() { ["Bar"] = "● Conexión remota desde {0} (MaxaRemote)", ["Disconnect"] = "Desconectar", ["Pick"] = "MaxaRemote – elija los archivos que se enviarán al otro equipo" },
-        ["it"] = new() { ["Bar"] = "● Connessione remota da {0} (MaxaRemote)", ["Disconnect"] = "Disconnetti", ["Pick"] = "MaxaRemote – scegli i file da inviare all’altro computer" },
-    };
-
-    public static string Get(string lang, string key) =>
-        (Texts.TryGetValue(lang, out var t) ? t : Texts["en"]).TryGetValue(key, out var v) ? v : Texts["en"][key];
 }

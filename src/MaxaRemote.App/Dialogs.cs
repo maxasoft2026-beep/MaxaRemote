@@ -43,6 +43,7 @@ internal static class Ui
     {
         Title = "MaxaRemote – " + title,
         Owner = owner,
+        Icon = owner.Icon,
         Width = width,
         SizeToContent = SizeToContent.Height,
         ResizeMode = ResizeMode.NoResize,
@@ -189,7 +190,7 @@ public sealed class AccessDialog
         root.Children.Add(Ui.Header(Loc.T("PairedComputers"), 10));
         _clients.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColName"), Binding = new System.Windows.Data.Binding("Name"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         _clients.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColPaired"), Binding = new System.Windows.Data.Binding("PairedUtc") { Converter = LocalTimeConverter.I, StringFormat = "{0:yyyy-MM-dd HH:mm}" }, Width = 130 });
-        _clients.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColLastSeen"), Binding = new System.Windows.Data.Binding("LastSeenUtc") { Converter = LocalTimeConverter.I, StringFormat = "{0:yyyy-MM-dd HH:mm}" }, Width = 130 });
+        _clients.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColLastSeen"), Binding = new System.Windows.Data.Binding("LastSeenUtc") { Converter = LocalTimeConverter.I, StringFormat = "{0:yyyy-MM-dd HH:mm}" }, Width = 165 });
         root.Children.Add(_clients);
         root.Children.Add(Ui.Row(Ui.Button(Loc.T("Remove"), async (_, _) => await RemoveClientAsync()),
             Ui.Button(Loc.T("ConnectionLog"), async (_, _) => await ShowLogAsync())));
@@ -330,6 +331,7 @@ public sealed class LogWindow : Window
     {
         Title = "MaxaRemote – " + Loc.T("ConnectionLogTitle");
         Owner = owner;
+        Icon = owner.Icon;
         Width = 760;
         Height = 480;
         FontSize = 13;
@@ -346,7 +348,7 @@ public sealed class LogWindow : Window
         grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("LogWhat"), Binding = new System.Windows.Data.Binding("What"), Width = 170 });
         grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColName"), Binding = new System.Windows.Data.Binding("Computer"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("ColAddress"), Binding = new System.Windows.Data.Binding("Address"), Width = 130 });
-        grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("LogDuration"), Binding = new System.Windows.Data.Binding("Duration"), Width = 80 });
+        grid.Columns.Add(new DataGridTextColumn { Header = Loc.T("LogDuration"), Binding = new System.Windows.Data.Binding("Duration"), Width = 110 });
         var help = Ui.Text(entries.Count == 0 ? Loc.T("LogEmpty") : Loc.T("LogHelp"), color: Brushes.DimGray);
         help.Margin = new Thickness(16, 12, 16, 0);
         var close = Ui.Button(Loc.T("Close"), (_, _) => Close());

@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="..\..\installer\maxaremote.ico" Link="maxaremote.ico" />
+    <Resource Include="..\..\installer\maxasoft-logo-128.png" Link="maxasoft-logo.png" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\MaxaRemote.Core\MaxaRemote.Core.csproj" />

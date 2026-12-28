@@ -10,8 +10,8 @@ namespace MaxaRemote.App;
 /// <summary>Addresses the window opens in the browser (the site has a page in each language).</summary>
 internal static class Links
 {
-    /// <summary>The site has Bulgarian and English pages; the other languages open the English one.</summary>
-    public static string Site => Loc.I.Language == "bg" ? "https://maxasoft.app/windows/maxaremote/" : "https://maxasoft.app/en/windows/maxaremote/";
+    /// <summary>The page of the program in the language of the window (Bulgarian has no prefix on the site).</summary>
+    public static string Site => "https://maxasoft.app/" + (Loc.I.Language == "bg" ? "" : Loc.I.Language.ToLowerInvariant() + "/") + "windows/maxaremote/";
 
     /// <summary>The donation block of the program's page (PayPal).</summary>
     public static string Donate => Site + "#donate";
@@ -34,7 +34,7 @@ internal static class Links
         }
     }
 
-    /// <summary>When this version was installed or updated, in the local date format: the installer writes the
+    /// <summary>When this version was installed or updated, as 2026-12-28: the installer writes the
     /// date (yyyyMMdd) to its uninstall entry. "–" when it is not there (a copy run without installing).</summary>
     public static string Installed
     {
@@ -47,7 +47,7 @@ internal static class Links
                 if (key?.GetValue("InstallDate") is string s &&
                     DateTime.TryParseExact(s, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.None, out var date))
-                    return date.ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+                    return date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
             }
             catch { }
             return "–";
@@ -88,9 +88,14 @@ public sealed class HelpWindow : Window
                 body.Children.Add(Ui.Text(paragraph, 2));
         }
 
-        // About
+        // About, with the logo of MaxaSoft
         body.Children.Add(Ui.Header(Loc.T("About"), 18));
-        body.Children.Add(Ui.Text(Ui.F("AboutText", Links.Version, Links.Installed)));
+        var about = new DockPanel();
+        var logo = new Image { Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/maxasoft-logo.png")), Width = 56, Height = 56, Margin = new Thickness(0, 2, 14, 0), VerticalAlignment = VerticalAlignment.Top, ToolTip = "MaxaSoft" };
+        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+        about.Children.Add(logo);
+        about.Children.Add(Ui.Text(Ui.F("AboutText", Links.Version, Links.Installed)));
+        body.Children.Add(about);
         var links = new TextBlock { Margin = new Thickness(0, 6, 0, 0), TextWrapping = TextWrapping.Wrap };
         links.Inlines.Add(Link(Loc.T("Website"), Links.Site));
         links.Inlines.Add(new Run("   ·   "));

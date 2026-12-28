@@ -51,9 +51,9 @@ public sealed class MainWindow : Window
         // Top: name, language, access to this computer.
         var top = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        var language = new ComboBox { Width = 120, Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        foreach (var (code, name) in Loc.Names) language.Items.Add(new ComboBoxItem { Content = name, Tag = code });
-        language.SelectedIndex = Math.Max(0, Array.FindIndex(Loc.Names, n => n.Code == Loc.I.Language));
+        var language = new ComboBox { Width = 160, Margin = new Thickness(6, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+        foreach (var (code, name) in Languages.Names) language.Items.Add(new ComboBoxItem { Content = name, Tag = code });
+        language.SelectedIndex = Math.Max(0, Array.FindIndex(Languages.Names, n => n.Code == Loc.I.Language));
         language.SelectionChanged += (_, _) => ChangeLanguage((language.SelectedItem as ComboBoxItem)?.Tag as string);
         right.Children.Add(new TextBlock { Text = Loc.T("Language"), VerticalAlignment = VerticalAlignment.Center });
         right.Children.Add(language);
@@ -82,12 +82,20 @@ public sealed class MainWindow : Window
         DockPanel.SetDock(header, Dock.Top);
         middle.Children.Add(header);
 
-        var buttons = Ui.Row(
+        // In the longer languages and a narrow window the buttons go on a second line instead of being cut.
+        var buttons = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+        foreach (var b in new[]
+        {
             Ui.Button(Loc.T("Connect"), (_, _) => Connect(), primary: true),
             Ui.Button(Loc.T("AddComputer"), (_, _) => Add()),
             Ui.Button(Loc.T("CheckConnection"), async (_, _) => await CheckAsync()),
             Ui.Button(Loc.T("WakeUp"), async (_, _) => await WakeAsync()),
-            Ui.Button(Loc.T("RemoveComputer"), (_, _) => Remove()));
+            Ui.Button(Loc.T("RemoveComputer"), (_, _) => Remove()),
+        })
+        {
+            b.Margin = new Thickness(b.Margin.Left, b.Margin.Top, b.Margin.Right, 6);
+            buttons.Children.Add(b);
+        }
         // Right of the buttons: Help, and "Support" (free program: opens the donation block of the site, PayPal).
         var help = Ui.Button(Loc.T("Help"), (_, _) => new HelpWindow(this).ShowDialog());
         var donate = Ui.Button("❤ " + Loc.T("Donate"), (_, _) => Links.Open(Links.Donate));
@@ -95,6 +103,7 @@ public sealed class MainWindow : Window
         donate.Foreground = new SolidColorBrush(Color.FromRgb(0xB0, 0x1E, 0x3C));
         donate.ToolTip = Loc.T("DonateText");
         var extra = Ui.Row(help, donate);
+        extra.VerticalAlignment = VerticalAlignment.Top;
         DockPanel.SetDock(extra, Dock.Right);
         var buttonLine = new DockPanel();
         buttonLine.Children.Add(extra);

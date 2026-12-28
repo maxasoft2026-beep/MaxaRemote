@@ -166,10 +166,10 @@ public sealed class RemoteConnectionTests : IDisposable
 public class SettingsTests
 {
     [Fact]
-    public void LanguageIsEnglishByDefaultAndKept()
+    public void LanguageIsThatOfWindowsByDefaultAndKept()
     {
         using var dir = new Sandbox();
-        Assert.Equal("en", AppSettings.Load().Language);
+        Assert.Equal(Languages.For(System.Globalization.CultureInfo.CurrentUICulture), AppSettings.Load().Language);
         new AppSettings { Language = "bg" }.Save();
         Assert.Equal("bg", AppSettings.Load().Language);
     }
@@ -180,7 +180,7 @@ public class SettingsTests
         using var dir = new Sandbox();
         Directory.CreateDirectory(AppPaths.DataDirectory);
         File.WriteAllText(AppPaths.SettingsFile, "{ not json");
-        Assert.Equal("en", AppSettings.Load().Language);
+        Assert.Equal(Languages.For(System.Globalization.CultureInfo.CurrentUICulture), AppSettings.Load().Language);
     }
 
     [Fact]

@@ -10,4 +10,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="MaxaRemote.Core.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The texts of the program in its 21 languages. -->
+    <EmbeddedResource Include="Lang\*.json" LogicalName="Lang.%(Filename).json" WithCulture="false" />
+  </ItemGroup>
 </Project>
