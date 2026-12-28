@@ -445,6 +445,12 @@ internal sealed class ScreenSession
 
     private static Native.INPUT KeyInput(KeyEvent k)
     {
+        if (k.IsCharacter)
+            return new Native.INPUT
+            {
+                type = Native.INPUT_KEYBOARD,
+                u = new Native.InputUnion { ki = new Native.KEYBDINPUT { wVk = 0, wScan = (ushort)k.ScanCode, dwFlags = Native.KEYEVENTF_UNICODE | (k.Up ? Native.KEYEVENTF_KEYUP : 0) } },
+            };
         var scan = k.ScanCode != 0 ? (ushort)k.ScanCode : (ushort)Native.MapVirtualKey((uint)k.VirtualKey, 0);
         uint flags = 0;
         if (k.Extended) flags |= Native.KEYEVENTF_EXTENDEDKEY;

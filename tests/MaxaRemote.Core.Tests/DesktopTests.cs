@@ -36,6 +36,21 @@ public class DesktopProtocolTests
         Assert.Null(DesktopProtocol.Read(ms)); // end of the connection between messages
     }
 
+    [Theory]
+    [InlineData('a')]
+    [InlineData('Я')]
+    [InlineData('€')]
+    [InlineData('漢')]
+    [InlineData('\uD83D')] // half of a character outside the basic plane (emoji): each half goes by itself
+    public void ACharacterFromAnOnScreenKeyboardComesBackTheSame(char c)
+    {
+        var back = DesktopProtocol.ReadKey(DesktopProtocol.Key(KeyEvent.Character(c, up: true)));
+        Assert.True(back.IsCharacter);
+        Assert.Equal(c, (char)back.ScanCode);
+        Assert.True(back.Up);
+        Assert.False(new KeyEvent('A', 0x1E, false, false).IsCharacter);
+    }
+
     [Fact]
     public void AMessageCutInTheMiddleIsAnError()
     {

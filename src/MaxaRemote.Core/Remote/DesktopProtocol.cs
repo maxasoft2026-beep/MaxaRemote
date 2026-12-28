@@ -71,7 +71,19 @@ public sealed record DesktopTile(int X, int Y, int Width, int Height, byte[] Jpe
 
 public sealed record MouseEvent(MouseAction Action, int X, int Y, MouseButton Button = MouseButton.Left, int Delta = 0);
 
-public sealed record KeyEvent(int VirtualKey, int ScanCode, bool Up, bool Extended);
+public sealed record KeyEvent(int VirtualKey, int ScanCode, bool Up, bool Extended)
+{
+    /// <summary>VK_PACKET: not a key but a ready character (UTF-16), which is in <see cref="ScanCode"/>.</summary>
+    public const int CharacterKey = 0xE7;
+
+    /// <summary>
+    /// A character from an on-screen keyboard, dictation or a password manager: these programs send
+    /// letters, not keys, so the character is typed as it is, whatever the language of the other computer.
+    /// </summary>
+    public static KeyEvent Character(char c, bool up) => new(CharacterKey, c, up, false);
+
+    public bool IsCharacter => VirtualKey == CharacterKey;
+}
 
 /// <summary>
 /// The remote desktop runs over the TLS connection of remote access: after the request

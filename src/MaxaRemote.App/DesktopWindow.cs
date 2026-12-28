@@ -6,6 +6,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -46,6 +47,7 @@ public sealed class DesktopWindow : Window
     private Point _lastSent = new(-1, -1);
     private int _framesThisSecond;
     private long _bytesThisSecond;
+    private bool _characterKey;
     private bool _fullScreen;
     private bool _monitorsReady;
     private WindowState _stateBeforeFull;
@@ -115,6 +117,7 @@ public sealed class DesktopWindow : Window
         _image.MouseWheel += Image_MouseWheel;
         PreviewKeyDown += (_, e) => Key(e, up: false);
         PreviewKeyUp += (_, e) => Key(e, up: true);
+        ComponentDispatcher.ThreadPreprocessMessage += Characters;
         Deactivated += (_, _) => ReleaseKeys();
         // Shared clipboard: what was copied on this computer meanwhile goes over when the
         // window is used again; what is copied there comes here at once.
@@ -134,6 +137,7 @@ public sealed class DesktopWindow : Window
         Loaded += async (_, _) => await ConnectAsync();
         Closed += async (_, _) =>
         {
+            ComponentDispatcher.ThreadPreprocessMessage -= Characters;
             _stop.Cancel();
             _moveTimer.Stop();
             _statsTimer.Stop();
@@ -558,6 +562,22 @@ public sealed class DesktopWindow : Window
         _ = Try(() => _client.SendKeyAsync(new KeyEvent(vk, scan, up, ext)));
         // Every key goes to the other computer: Tab, Alt, F10 … do nothing in this window.
         e.Handled = true;
+    }
+
+    /// <summary>
+    /// On-screen keyboards, dictation and password managers send ready characters, not keys: Windows gives them
+    /// as the key VK_PACKET and then the character itself (WM_CHAR). WPF has no key for that, so it is taken here.
+    /// </summary>
+    private void Characters(ref MSG msg, ref bool handled)
+    {
+        const int WM_KEYDOWN = 0x100, WM_CHAR = 0x102, WM_SYSKEYDOWN = 0x104, WM_SYSCHAR = 0x106;
+        if (msg.message is WM_KEYDOWN or WM_SYSKEYDOWN) _characterKey = (int)msg.wParam == KeyEvent.CharacterKey;
+        if (msg.message is not (WM_CHAR or WM_SYSCHAR) || !_characterKey || !IsActive || _client is null) return;
+        if (PresentationSource.FromVisual(this) is not HwndSource source || source.Handle != msg.hwnd) return;
+        var c = (char)(int)msg.wParam;
+        _ = Try(() => _client.SendKeyAsync(KeyEvent.Character(c, up: false)));
+        _ = Try(() => _client.SendKeyAsync(KeyEvent.Character(c, up: true)));
+        handled = true;
     }
 
     /// <summary>Keys still held when the window loses the focus are let go on the other computer.</summary>
